@@ -146,6 +146,12 @@ export function App() {
           </Problem>
         )}
       </main>
+      <footer>
+        {/* A new tab, so that the loaded games aren't lost. */}
+        <a href="/credits.html" target="_blank" rel="noopener">
+          Credits and licenses <span className="visually-hidden">(opens in a new tab)</span>
+        </a>
+      </footer>
     </>
   );
 }

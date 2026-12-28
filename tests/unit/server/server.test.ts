@@ -65,6 +65,7 @@ writeFileSync(join(PAGE, "index.html"), "<title>The page</title>");
 writeFileSync(join(PAGE, "assets", "index-1.js"), "// The script");
 writeFileSync(join(PAGE, "assets", "index-1.css"), "/* The style */");
 writeFileSync(join(PAGE, "icon.svg"), "<svg />");
+writeFileSync(join(PAGE, "license.txt"), "A license");
 writeFileSync(join(folder, "secret.html"), "Not for the page");
 afterAll(() => rmSync(folder, { recursive: true }));
 
@@ -240,6 +241,7 @@ test.each([
   ["/assets/index-1.js", "text/javascript; charset=utf-8", "// The script"],
   ["/assets/index-1.css", "text/css; charset=utf-8", "/* The style */"],
   ["/icon.svg", "image/svg+xml", "<svg />"],
+  ["/license.txt", "text/plain; charset=utf-8", "A license"],
 ])("PAGE-01: the browser is given the page's file %s", async (path, type, content) => {
   const response = await fetch(`${await start()}${path}`);
 

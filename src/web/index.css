@@ -79,6 +79,16 @@ nav {
   margin-left: auto;
 }
 
+footer {
+  margin-top: 2rem;
+  text-align: center;
+}
+
+footer a {
+  color: var(--coral-dark);
+  font-size: 0.875rem;
+}
+
 /* The screen you're on, marked by more than color. */
 nav [aria-current] {
   color: var(--ink);

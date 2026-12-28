@@ -457,3 +457,11 @@ test("A11Y-02, A11Y-03: focus moves to each new screen, which a screen reader na
   await heading("Your biggest mistake");
   expect(screen.getByRole("main", { name: "Your biggest mistakes" })).toHaveFocus();
 });
+
+test("PAGE-14: credits open in a new tab, so that the loaded games aren't lost", () => {
+  render(<App />);
+
+  const link = screen.getByRole("link", { name: "Credits and licenses (opens in a new tab)" });
+  expect(link).toHaveAttribute("href", "/credits.html");
+  expect(link).toHaveAttribute("target", "_blank");
+});

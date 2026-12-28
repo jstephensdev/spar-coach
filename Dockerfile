@@ -1,4 +1,4 @@
-# Versions are pinned, and match Spar's.
+# Versions are pinned, and match Spar's. The Playwright tag must match package.json.
 FROM node:26.15.1-alpine AS deps
 WORKDIR /app
 COPY package.json package-lock.json ./
@@ -10,6 +10,13 @@ COPY . .
 
 FROM dev AS build
 RUN npm run build
+
+# Tests of the whole app in a browser.
+FROM mcr.microsoft.com/playwright:v1.66.1-noble AS e2e
+WORKDIR /app
+COPY package.json package-lock.json ./
+RUN npm ci
+COPY . .
 
 # The coach. Keep this stage last so it is the default target.
 FROM node:26.15.1-alpine AS prod
