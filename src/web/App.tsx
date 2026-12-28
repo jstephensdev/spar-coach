@@ -71,8 +71,10 @@ export function App() {
   // Not while it's working, as there's no way to stop that yet.
   const isWorking = view.at === "loading" || view.at === "running";
   const hasMenu = !isWorking && loaded && loaded.games.length > 0;
-  const isFileOver = useFileDrop((file) => {
-    if (!isWorking) void load(file);
+  const isFileOver = useFileDrop((file, isFolder) => {
+    if (isWorking) return;
+    if (isFolder) setView({ at: "refused", why: "That's a folder, not a Spar backup." });
+    else void load(file);
   });
 
   return (

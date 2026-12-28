@@ -5,7 +5,7 @@ import { useEffect, useEffectEvent, useState } from "react";
  * Every dropped file is taken, even one that isn't wanted, as the browser would otherwise leave
  * the page to open it.
  */
-export function useFileDrop(onDrop: (file: File) => void): boolean {
+export function useFileDrop(onDrop: (file: File, isFolder: boolean) => void): boolean {
   const [isOver, setIsOver] = useState(false);
   const dropped = useEffectEvent(onDrop);
 
@@ -24,8 +24,10 @@ export function useFileDrop(onDrop: (file: File) => void): boolean {
       if (!hasFile(event)) return;
       event.preventDefault();
       setIsOver(false);
-      const file = event.dataTransfer?.files[0];
-      if (file) dropped(file);
+      const { files, items } = event.dataTransfer!;
+      // A folder is listed as a file too, but can't be read as one.
+      const item = [...items].find(({ kind }) => kind === "file");
+      if (files[0]) dropped(files[0], item?.webkitGetAsEntry()?.isDirectory ?? false);
     };
     document.addEventListener("dragover", over);
     document.addEventListener("dragleave", leave);

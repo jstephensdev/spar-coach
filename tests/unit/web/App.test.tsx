@@ -366,8 +366,9 @@ test("PAGE-03: filters are kept while looking at a game, and cleared by a new ba
 });
 
 /** Drags something over the page and drops it. Returns whether the page took it. */
-function drop(files: File[], types = ["Files"]) {
-  const dataTransfer = { files, types };
+function drop(files: File[], types = ["Files"], isDirectory = false) {
+  const items = files.map(() => ({ kind: "file", webkitGetAsEntry: () => ({ isDirectory }) }));
+  const dataTransfer = { files, types, items };
   fireEvent.dragOver(document.body, { dataTransfer });
   const event = createEvent.drop(document.body, { dataTransfer });
   fireEvent(document.body, event);
@@ -394,6 +395,18 @@ test("PAGE-01: a file dropped while it's working is ignored, and doesn't replace
 
   expect(server).toHaveBeenCalledTimes(2);
   expect(screen.getByRole("status")).toHaveTextContent("Finding your biggest mistakes");
+});
+
+test("PAGE-01, BACKUP-02: a dropped folder is refused, and isn't sent to the server", async () => {
+  const server = serverGives();
+  render(<App />);
+
+  drop([new File([], "backups")], ["Files"], true);
+
+  const alert = await screen.findByRole("alert");
+  expect(alert).toHaveTextContent("That's a folder, not a Spar backup");
+  expect(alert).toHaveTextContent("Nothing was loaded.");
+  expect(server).not.toHaveBeenCalled();
 });
 
 test("PAGE-01: dropping anything but a file is left to the browser", () => {

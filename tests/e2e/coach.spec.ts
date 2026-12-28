@@ -32,6 +32,19 @@ test("BACKUP-02: a file that isn't a backup is refused", async ({ page }) => {
   await expect(page.getByRole("alert")).toContainText("Nothing was loaded.");
 });
 
+test("PAGE-01, BACKUP-02: a dropped folder is refused", async ({ page }, { project }) => {
+  test.skip(project.name === "iphone", "Only Chrome can be made to drop a real folder.");
+  await page.goto("/");
+
+  const chrome = await page.context().newCDPSession(page);
+  const data = { items: [], files: [import.meta.dirname], dragOperationsMask: 1 };
+  for (const type of ["dragEnter", "dragOver", "drop"] as const) {
+    await chrome.send("Input.dispatchDragEvent", { type, x: 100, y: 200, data });
+  }
+
+  await expect(page.getByRole("alert")).toContainText("That's a folder, not a Spar backup");
+});
+
 test("PAGE-03: games can be filtered", async ({ page }) => {
   await loadGames(page);
 
