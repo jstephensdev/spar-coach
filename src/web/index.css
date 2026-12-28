@@ -75,18 +75,9 @@ h1 {
 
 nav {
   display: flex;
+  flex-wrap: wrap;
   gap: 0 1.5rem;
   margin-left: auto;
-}
-
-footer {
-  margin-top: 2rem;
-  text-align: center;
-}
-
-footer a {
-  color: var(--coral-dark);
-  font-size: 0.875rem;
 }
 
 /* The screen you're on, marked by more than color. */

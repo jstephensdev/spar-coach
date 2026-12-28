@@ -297,16 +297,22 @@ test("PAGE-04: the menu marks the list of games as the current screen", async ()
   );
 });
 
-test("PAGE-05: there's no menu before a backup is loaded, or during a run", async () => {
+test("PAGE-05, PAGE-14: before a backup is loaded, and during a run, the menu has only the credits", async () => {
   serverGives(games, never);
+  const onlyCredits = () => {
+    const menu = within(screen.getByRole("navigation"));
+    expect(menu.getByRole("link", { name: /^Credits and licenses/ })).toBeInTheDocument();
+    expect(menu.queryByRole("button")).not.toBeInTheDocument();
+    expect(menu.queryByLabelText("Load a different backup")).not.toBeInTheDocument();
+  };
   render(<App />);
-  expect(screen.queryByRole("navigation")).not.toBeInTheDocument();
+  onlyCredits();
 
   await choose();
   await userEvent.click((await screen.findAllByRole("button", { name: "Coach me" }))[0]!);
 
   expect(screen.getByRole("status")).toHaveTextContent("Finding your biggest mistakes");
-  expect(screen.queryByRole("navigation")).not.toBeInTheDocument();
+  onlyCredits();
 });
 
 /** Read out when it changes. */

@@ -70,7 +70,8 @@ export function App() {
   const showGames = () => setView({ at: "games" });
   // Not while it's working, as there's no way to stop that yet.
   const isWorking = view.at === "loading" || view.at === "running";
-  const hasMenu = !isWorking && loaded && loaded.games.length > 0;
+  /** Whether there are games to go back to. */
+  const canLeave = !isWorking && loaded && loaded.games.length > 0;
   const isFileOver = useFileDrop((file, isFolder) => {
     if (isWorking) return;
     if (isFolder) setView({ at: "refused", why: "That's a folder, not a Spar backup." });
@@ -83,18 +84,24 @@ export function App() {
         <img src="/icon.svg" alt="" />
         <h1>Spar Coach</h1>
         {"game" in view && <p>{summarize(view.game)}</p>}
-        {hasMenu && (
-          <nav aria-label="Main">
-            <button
-              className="link"
-              aria-current={view.at === "games" ? "page" : undefined}
-              onClick={showGames}
-            >
-              Your games
-            </button>
-            <FilePicker className="link" text="Load a different backup" onChoose={load} />
-          </nav>
-        )}
+        <nav aria-label="Main">
+          {canLeave && (
+            <>
+              <button
+                className="link"
+                aria-current={view.at === "games" ? "page" : undefined}
+                onClick={showGames}
+              >
+                Your games
+              </button>
+              <FilePicker className="link" text="Load a different backup" onChoose={load} />
+            </>
+          )}
+          {/* A new tab, so that the loaded games aren't lost. */}
+          <a className="button link" href="/credits.html" target="_blank" rel="noopener">
+            Credits and licenses <span className="visually-hidden">(opens in a new tab)</span>
+          </a>
+        </nav>
       </header>
       <main ref={main} tabIndex={-1} aria-label={NAMES[view.at]}>
         {/* Always here, so that a screen reader notices when it changes. */}
@@ -148,12 +155,6 @@ export function App() {
           </Problem>
         )}
       </main>
-      <footer>
-        {/* A new tab, so that the loaded games aren't lost. */}
-        <a href="/credits.html" target="_blank" rel="noopener">
-          Credits and licenses <span className="visually-hidden">(opens in a new tab)</span>
-        </a>
-      </footer>
     </>
   );
 }
