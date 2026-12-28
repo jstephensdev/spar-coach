@@ -1,0 +1,10 @@
+.git
+node_modules
+dist
+private
+mockups
+logs
+.DS_Store
+**/.env*
+**/spar-backup-*.json
+**/spar-games-*.pgn

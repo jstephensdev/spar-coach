@@ -43,8 +43,8 @@ The reasons are in [Key decisions](#key-decisions).
 |---|---|---|
 | Relationship to Spar | A separate app that reads Spar's backup files | Spar stays a browser-only app, with no server or AI model to set up |
 | Input | The JSON backup, not the PGN download | It also has ratings, difficulty, and the player's color and exact time left |
-| AI model | `google/gemma-4-e4b`, run locally in LM Studio, unless the settings name another | Games stay on the computer, there's no API key or cost per question, and it's trained to use tools. Another model can be used without changing code |
-| Model connection | An OpenAI-style API, over HTTP. The address, model name and optional key are settings, kept in `.env` | Needs only an HTTP client, and LM Studio and many hosted models offer it |
+| AI model | Always named in the settings. The example settings use `google/gemma-4-e4b`, run locally in LM Studio | Games stay on the computer, there's no API key or cost per question, and it's trained to use tools. Another model can be used without changing code |
+| Model connection | An OpenAI-style API, over HTTP. The address and model name are required settings, and the key is optional. They're kept in `.env`, copied from `.env.example`, and the coach doesn't start without them | Needs only an HTTP client, and LM Studio and many hosted models offer it. Swapping the model means changing the settings and restarting, and it's always clear which one is used |
 | Finding mistakes | Code finds the five biggest mistakes before the agent starts | Stockfish finds them in seconds, so the model can spend its time on explaining them |
 | Analysis speed | Four copies of Stockfish share the work: a quick pass over the whole game at depth 14, then a closer look at the five biggest mistakes at depth 16. It takes at most 10 seconds | In timings on three made-up 40-move games, both passes together took about 2.5 to 3.5 seconds. The quick pass chose 14 of the 15 mistakes that a depth 18 search chose |
 | Chess facts | Moves, scores and lines of play come from Stockfish, never from the model alone | Models can sound sure and be wrong about chess |

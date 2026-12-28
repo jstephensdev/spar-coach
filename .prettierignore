@@ -1,0 +1,5 @@
+*.md
+dist
+private
+mockups
+package-lock.json
