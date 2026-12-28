@@ -1,0 +1,23 @@
+services:
+  coach:
+    build:
+      context: .
+      target: prod
+    # The model's settings. Copy .env.example to .env first (MODEL-01).
+    env_file: .env
+    init: true
+    # Only this computer can open the page (PRIVATE-02).
+    ports:
+      - "127.0.0.1:8090:8080"
+
+  # The anonymous /app/node_modules volume keeps the image's Linux packages
+  # visible when the source is mounted over /app.
+  test:
+    build:
+      context: .
+      target: dev
+    volumes:
+      - .:/app
+      - /app/node_modules
+    command: npm run check
+    profiles: [tools]

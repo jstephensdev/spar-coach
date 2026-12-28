@@ -41,7 +41,7 @@ What the coach does, as numbered acceptance criteria: behavior a person or a tes
 
 ## Model
 
-- **MODEL-01** The model's address, name and optional key are settings. Without any, it's `google/gemma-4-e4b` in LM Studio on the same computer.
+- **MODEL-01** The model's address and name are required settings, and its key is optional. If a required one is missing, the coach doesn't start, and says which. The example settings use `google/gemma-4-e4b` in LM Studio on the same computer.
 - **MODEL-02** Changing the model needs no change to the code.
 - **MODEL-03** The key is never logged, shown or sent to the page.
 
@@ -73,6 +73,8 @@ What the coach does, as numbered acceptance criteria: behavior a person or a tes
 - **CHECK-05** A moment that still fails is left out, and the player is told that one was.
 - **CHECK-06** If none pass, the player is told, and `PAGE-11` applies.
 - **CHECK-07** The better move must be different from the move played.
+- **CHECK-08** Each moment must be one of the mistakes on the mistake finder's list.
+- **CHECK-09** The better move must have a higher score than the move played.
 
 ## Web page
 
