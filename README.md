@@ -6,7 +6,15 @@ A chess coach for games played in [Spar](https://github.com/jstephensdev/spar). 
 
 ## Run it now
 
-You need [Docker](https://www.docker.com/). From this folder:
+You need [Docker](https://www.docker.com/).
+
+On Linux only, first give the coach a folder it can save reviews in. It runs as user 1000 inside Docker:
+
+```bash
+mkdir -p private/reviews && sudo chown 1000 private/reviews
+```
+
+Then, from this folder:
 
 ```bash
 docker compose up -d --build coach

@@ -317,17 +317,52 @@ test("SAVE-01: a review that can't be saved is still given, saying that it isn't
   expect(logged).toHaveBeenCalled();
 });
 
-test("SAVE-01: a damaged review counts as none, and the backup still loads", async () => {
+/** A made-up review of `GAME`, as it's saved. */
+const LINE = { score: { centipawns: 0 }, moves: ["Rh3"] };
+const MISTAKE = {
+  resultId: "A1",
+  moveNumber: 7,
+  played: LINE,
+  best: LINE,
+  timeLeftMs: 1000,
+  position: "",
+};
+const REVIEW = { gameId: id(1), reviewedAt: NOON, mistakes: [MISTAKE] };
+
+test.each([
+  ["half a file", '{"gameId":'],
+  ["nothing in it", "null"],
+  ["another game's ID", JSON.stringify({ ...REVIEW, gameId: id(2) })],
+  ["no date", JSON.stringify({ ...REVIEW, reviewedAt: undefined })],
+  ["no list of mistakes", JSON.stringify({ ...REVIEW, mistakes: undefined })],
+  ["an empty mistake", JSON.stringify({ ...REVIEW, mistakes: [null] })],
+  [
+    "a mistake with no better move",
+    JSON.stringify({ ...REVIEW, mistakes: [{ ...MISTAKE, best: { ...LINE, moves: [] } }] }),
+  ],
+  [
+    "a mistake with no score",
+    JSON.stringify({ ...REVIEW, mistakes: [{ ...MISTAKE, played: { moves: ["Rh3"] } }] }),
+  ],
+])("SAVE-01: a damaged review, with %s, counts as none until it's replaced", async (_, content) => {
   vi.spyOn(console, "error").mockImplementation(() => {});
   const reviews = newFolder();
   mkdirSync(reviews);
-  writeFileSync(join(reviews, `${id(1)}.json`), '{"gameId":');
+  writeFileSync(join(reviews, `${id(1)}.json`), content);
   const address = await start(undefined, reviews);
 
   expect(await savedFor(address, GAME)).toEqual([]);
 
   await review(address, id(1));
   expect(await savedFor(address, GAME)).toHaveLength(1);
+});
+
+test("SAVE-01: a review that isn't damaged is given as it was saved", async () => {
+  const reviews = newFolder();
+  mkdirSync(reviews);
+  writeFileSync(join(reviews, `${id(1)}.json`), JSON.stringify(REVIEW));
+
+  expect(await savedFor(await start(undefined, reviews), GAME)).toEqual([REVIEW]);
 });
 
 test("PRIVATE-03: a saved review can't be opened as one of the page's files", async () => {

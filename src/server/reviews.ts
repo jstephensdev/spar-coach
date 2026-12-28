@@ -1,6 +1,7 @@
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Mistake } from "../core/mistakeFinder";
+import type { Line } from "../core/stockfish";
 
 /** What the coach found in one game. */
 export type SavedReview = {
@@ -21,7 +22,10 @@ export function createReviews(folder: string) {
     /** A game's review, or nothing if it has none that can be read. */
     find(gameId: string): SavedReview | undefined {
       try {
-        return JSON.parse(readFileSync(fileFor(gameId), "utf8")) as SavedReview;
+        const review: unknown = JSON.parse(readFileSync(fileFor(gameId), "utf8"));
+        if (isReview(review) && review.gameId === gameId) return review;
+        console.error(`The saved review of game ${gameId} is damaged.`);
+        return undefined;
       } catch (error) {
         if ((error as NodeJS.ErrnoException).code !== "ENOENT") console.error(error);
         return undefined;
@@ -42,4 +46,30 @@ export function createReviews(folder: string) {
       }
     },
   };
+}
+
+/** Whether a file has all that the page needs, as it may have been changed by hand. */
+function isReview(value: unknown): value is SavedReview {
+  const review = value as SavedReview | null;
+  return (
+    typeof review?.reviewedAt === "number" &&
+    Array.isArray(review.mistakes) &&
+    review.mistakes.every(
+      (mistake: Mistake | null) =>
+        Number.isInteger(mistake?.moveNumber) &&
+        typeof mistake?.timeLeftMs === "number" &&
+        isLine(mistake.played) &&
+        isLine(mistake.best),
+    )
+  );
+}
+
+function isLine(line: Line | undefined): boolean {
+  return (
+    typeof line?.score === "object" &&
+    line.score !== null &&
+    Array.isArray(line.moves) &&
+    line.moves.length > 0 &&
+    line.moves.every((move) => typeof move === "string")
+  );
 }
