@@ -21,6 +21,11 @@ export type SearchOptions = {
   depth: number;
   /** Whose side the scores are from. */
   player: Color;
+  /**
+   * The most time it can take, in milliseconds, asked for as the search starts.
+   * If it's cut short, the deepest result reached is used (FIND-09).
+   */
+  limitMs?: () => number;
 };
 
 export type Stockfish = {
@@ -36,8 +41,12 @@ export type Stockfish = {
   quit: () => void;
 };
 
-/** How long a search can take before the engine counts as failed. */
+/** How long a search without its own limit can take before the engine counts as failed. */
 const TIMEOUT_MS = 30_000;
+/** How long past its own limit a search gets. */
+const GRACE_MS = 500;
+/** How long the engine can take to get ready. */
+const STARTUP_MS = 5_000;
 
 type Search = {
   resolve: () => void;
@@ -91,7 +100,7 @@ export function createStockfish(engine: EngineProcess): Stockfish {
   /** Searches the position after these moves, and gives the lines found, best first. */
   async function run(
     moves: readonly string[],
-    { depth, count, player, only }: SearchOptions & { count: number; only?: string },
+    { depth, count, player, limitMs, only }: SearchOptions & { count: number; only?: string },
   ): Promise<Line[]> {
     if (stopped) throw stopped;
     if (search) throw new Error("Stockfish is already thinking");
@@ -100,30 +109,51 @@ export function createStockfish(engine: EngineProcess): Stockfish {
     const toMove = moves.length % 2 === 0 ? "w" : "b";
     // The moves so far, rather than the position, so that the engine sees repetitions coming.
     const position = ["position startpos", ...(moves.length ? ["moves", ...moves] : [])].join(" ");
-    const commands = [
-      `setoption name MultiPV value ${count}`,
-      position,
-      `go depth ${depth}${only ? ` searchmoves ${only}` : ""}`,
-    ];
+    const go = [`go depth ${depth}`];
 
-    // The latest, and so deepest, line for each place in the ranking.
-    const ranked: Line[] = [];
-    const timeout = setTimeout(() => stop("Stockfish didn't answer"), TIMEOUT_MS);
+    // Stockfish gives its lines a set at a time, best first, each set deeper than the last.
+    let lines: Line[] = [];
+    let set: Line[] = [];
+    let exact = true;
+    let timeout: NodeJS.Timeout | undefined;
+    const giveUpAfter = (ms: number) => {
+      clearTimeout(timeout);
+      timeout = setTimeout(() => stop("Stockfish didn't answer"), ms);
+    };
     try {
       await new Promise<void>((resolve, reject) => {
         const info = (line: string) => {
           const found = parseLine(line, toMove, player);
-          if (found) ranked[found.rank - 1] = found.line;
+          if (!found) return;
+          if (found.rank === 1) {
+            set = [];
+            exact = true;
+          }
+          set.push(found.line);
+          // A bound is only part of an answer, so its set isn't used.
+          if (found.isBound) exact = false;
+          // Nor is a set that was cut off before it had as many lines as the last one.
+          if (exact && set.length >= lines.length) lines = [...set];
         };
         search = { resolve, reject, info };
-        const start = () => commands.forEach((command) => engine.send(command));
-        if (ready) start();
-        else waiting = start;
+        const start = () => {
+          const limit = limitMs && Math.max(1, Math.round(limitMs()));
+          giveUpAfter(limit ? limit + GRACE_MS : TIMEOUT_MS);
+          if (limit) go.push(`movetime ${limit}`);
+          if (only) go.push(`searchmoves ${only}`);
+          engine.send(`setoption name MultiPV value ${count}`);
+          engine.send(position);
+          engine.send(go.join(" "));
+        };
+        if (ready) return start();
+        giveUpAfter(STARTUP_MS);
+        waiting = start;
       });
     } finally {
       clearTimeout(timeout);
     }
-    return ranked;
+    if (!lines.length) throw new Error("Stockfish gave no lines");
+    return lines;
   }
 
   return {
@@ -145,8 +175,6 @@ const other = (color: Color): Color => (color === "w" ? "b" : "w");
 
 /** A line such as "info depth 8 multipv 2 score cp -20 nodes 90 pv d2d4 d7d5". */
 function parseLine(text: string, toMove: Color, player: Color) {
-  // A bound is only part of an answer.
-  if (text.includes("bound")) return undefined;
   const match = text.match(/ multipv (\d+) .*?score (cp|mate) (-?\d+) (?:.*? )?pv (.+)/);
   if (!match) return undefined;
   const [, rank, kind, value, moves] = match;
@@ -156,5 +184,10 @@ function parseLine(text: string, toMove: Color, player: Color) {
     kind === "mate"
       ? { mateIn: Math.abs(amount), winner: amount > 0 ? toMove : other(toMove) }
       : { centipawns: toMove === player ? amount : 0 - amount };
-  return { rank: Number(rank), line: { score, moves: moves!.trim().split(" ") } };
+  return {
+    rank: Number(rank),
+    // As in "score cp 45 lowerbound".
+    isBound: text.includes("bound"),
+    line: { score, moves: moves!.trim().split(" ") },
+  };
 }

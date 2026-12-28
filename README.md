@@ -2,7 +2,7 @@
 
 A chess coach for games played in [Spar](https://github.com/jstephensdev/spar). It reads a Spar backup, looks at one finished game, and explains the two or three mistakes that mattered most: what went wrong, what was better, and how to improve.
 
-> **Status:** design only. Nothing is built yet. See the [build order](DESIGN.md#build-order).
+> **Status:** in progress. The backup reader, Stockfish client and mistake finder are built, but there's nothing to run yet. See the [build order](DESIGN.md#build-order).
 
 ## How it will work
 
