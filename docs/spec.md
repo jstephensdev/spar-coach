@@ -90,7 +90,7 @@ What the coach does, as numbered acceptance criteria: behavior a person or a tes
 - **PAGE-08** The player can step through the whole game, or jump to any move, with their clock as it stood.
 - **PAGE-09** The page says that explanations are written by an AI model and can be wrong.
 - **PAGE-10** When a run ends without an answer, the page says why, and offers to try again or choose another game.
-- **PAGE-11** If the model fails, runs out of time or gives nothing that passes the checks, the page still shows the mistakes Stockfish found beside the board, each with the move played, the better move and both scores. It says that the explanations are missing.
+- **PAGE-11** If the model fails, runs out of time or gives nothing that passes the checks, the page still shows the mistakes Stockfish found beside the board, in the order they were played, each with the move played, the better move and both scores. It says that the explanations are missing.
 - **PAGE-12** The reason given is one of: "The AI model stopped before it finished.", "The AI model ran out of time." or "The AI model's answer didn't match Stockfish's results."
 
 ## Accessibility and layout
