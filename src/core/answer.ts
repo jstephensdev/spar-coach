@@ -35,14 +35,14 @@ export type Moment = {
 export type CheckedAnswer = {
   /** The moments that passed, in the order they were played. */
   moments: Moment[];
-  /** How many didn't pass (CHECK-05). */
+  /** How many didn't pass (CHECK-05). A repeat of one that did isn't counted. */
   leftOut: number;
   /** What's wrong, in words for the model, so that it can fix its answer (CHECK-04). */
   problems: string[];
 };
 
 const FEWEST = 2;
-const MOST = 3;
+export const MOST = 3;
 
 /**
  * Checks the model's answer against the mistakes found and Stockfish's results. The moves
@@ -63,12 +63,16 @@ export function checkAnswer(
 
   const problems: string[] = [];
   const passed = new Map<number, Moment>();
+  let leftOut = 0;
   given.forEach((value, index) => {
     const checked = checkMoment(value, mistakes, results, player);
     if (!Array.isArray(checked)) {
       if (!passed.has(checked.moveNumber)) return void passed.set(checked.moveNumber, checked);
       problems.push(`Moment ${index + 1}: move ${checked.moveNumber} already has a moment.`);
-    } else problems.push(...checked.map((problem) => `Moment ${index + 1}: ${problem}`));
+    } else {
+      leftOut++;
+      problems.push(...checked.map((problem) => `Moment ${index + 1}: ${problem}`));
+    }
   });
 
   // Fewer are enough if fewer mistakes were found (ANSWER-01).
@@ -78,7 +82,7 @@ export function checkAnswer(
   }
   return {
     moments: [...passed.values()].slice(0, MOST).sort((a, b) => a.moveNumber - b.moveNumber),
-    leftOut: given.length - passed.size,
+    leftOut,
     problems,
   };
 }

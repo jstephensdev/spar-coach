@@ -45,7 +45,7 @@ const GET_GAME: Tool = {
   parameters: { type: "object", properties: {} },
 };
 
-const ANALYZE_POSITION: Tool = {
+export const ANALYZE_POSITION: Tool = {
   name: "analyze_position",
   description:
     "Asks Stockfish about a position in the game, or one that other moves would have led to. Gives a result ID, a description of the position, and the best three moves with their scores and the moves that could follow.",
@@ -148,7 +148,7 @@ function tryMove(chess: Chess, move: string): string | undefined {
 }
 
 /** Such as "Bb5 (+0.35), then a6 Ba4". */
-function describeLine({ score, moves }: Line, player: Color): string {
+export function describeLine({ score, moves }: Line, player: Color): string {
   const [move, ...rest] = moves;
   const then = rest.length ? `, then ${rest.slice(0, MOVES_SHOWN).join(" ")}` : "";
   return `${move} (${describeScore(score, player)})${then}`;

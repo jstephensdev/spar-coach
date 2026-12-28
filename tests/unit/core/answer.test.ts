@@ -266,7 +266,7 @@ test("CHECK-08: the same mistake twice counts once", () => {
   const { moments, leftOut, problems } = check({ moments: [QUEEN, QUEEN, ROOK] });
 
   expect(moments.map((moment) => moment.moveNumber)).toEqual([3, 7]);
-  expect(leftOut).toBe(1);
+  expect(leftOut).toBe(0);
   expect(problems).toEqual(["Moment 2: move 3 already has a moment."]);
 });
 

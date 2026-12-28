@@ -52,9 +52,9 @@ What the coach does, as numbered acceptance criteria: behavior a person or a tes
 - **AGENT-01** It starts with the mistake finder's list for the chosen game.
 - **AGENT-02** It has two tools, `get_game` and `analyze_position`, and no way to read other games, write files, run commands or reach the web.
 - **AGENT-03** A call that can't be read, an illegal move or an engine failure goes back to the model as an error saying what was wrong, and the run carries on.
-- **AGENT-04** It gets at most 8 model turns and 12 analyzed positions. The mistake finder's positions don't count.
-- **AGENT-05** When either runs out, it gets one last turn, without tools, to answer from what it has.
-- **AGENT-06** At 5 minutes from the start, including the mistake finder's time, the run stops, and `PAGE-11` applies.
+- **AGENT-04** It gets at most 2 model turns and 4 analyzed positions. The mistake finder's positions don't count.
+- **AGENT-05** When either runs out, it gets one last turn, when it can't use tools, to answer from what it has.
+- **AGENT-06** At 1 minute from the start, including the mistake finder's time, the run stops. `PAGE-11` applies, unless part of the answer had already passed (`CHECK-05`).
 - **AGENT-07** A failed tool call uses a turn, but not a position unless Stockfish was asked.
 - **AGENT-08** It asks about a position by giving a move number in the game and any moves to try from there, one or several in a row. It never has to list the game's moves.
 
@@ -71,8 +71,8 @@ What the coach does, as numbered acceptance criteria: behavior a person or a tes
 - **CHECK-01** Each moment must name a saved result's ID and a better move.
 - **CHECK-02** It passes only if that ID exists, is for the position the player faced, and lists that move.
 - **CHECK-03** Scores shown come from the saved result, never from the model's text.
-- **CHECK-04** If any moment fails, the model gets one chance to fix the answer, told what failed. This doesn't extend the 5 minutes.
-- **CHECK-05** A moment that still fails is left out, and the player is told that one was.
+- **CHECK-04** If any moment fails, the model gets one chance to fix the answer, told what failed. This doesn't extend the 1 minute.
+- **CHECK-05** A moment that still fails is left out, and the player is told that one was, even if the model dropped it from the fix. If the fix has fewer moments that pass, or the model stops or runs out of time while fixing, those that passed the first time are kept.
 - **CHECK-06** If none pass, the player is told, and `PAGE-11` applies.
 - **CHECK-07** The better move must be different from the move played.
 - **CHECK-08** Each moment must be one of the mistakes on the mistake finder's list, and each mistake can have only one.

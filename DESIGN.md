@@ -87,7 +87,7 @@ Spar backup ──> web page ──> server ──> mistake finder ──> agent
 | Tool | Input | Output |
 |---|---|---|
 | `get_game` | None. It's always the chosen game | Moves, the player's clock times, color, result, difficulty and both ratings |
-| `analyze_position` | A move number in the game, and any moves to try from there, such as move 15 and `Bg5`. Code sets up the position | An ID, and Stockfish's best three moves at depth 16, each with a score and the moves that follow. Also a plain description of the position, worked out by code: where the pieces are, what has been captured, and what is attacked and undefended. If the moves end the game, it says how instead, and this doesn't count toward the 12 positions |
+| `analyze_position` | A move number in the game, and any moves to try from there, such as move 15 and `Bg5`. Code sets up the position | An ID, and Stockfish's best three moves at depth 16, each with a score and the moves that follow. Also a plain description of the position, worked out by code: where the pieces are, what has been captured, and what is attacked and undefended. If the moves end the game, it says how instead, and this doesn't count toward the 4 positions |
 
 Results are kept short, so each turn is quicker and uses less memory.
 
@@ -127,11 +127,13 @@ Tool inputs come from the model, so they're checked before use, whichever model 
 
 ### Limits
 
-Each question gets at most **8 model turns**, **12 analyzed positions** and **5 minutes**. The mistake finder's own analysis doesn't count toward the 12 positions, but does count toward the time.
+Each question gets at most **2 model turns**, **4 analyzed positions** and **1 minute**. The mistake finder's own analysis doesn't count toward the 4 positions, but does count toward the time.
 
-When the turns or positions run out, the model gets one last call, without tools, to answer from what it has. The 5 minutes is a hard stop, not the expected wait, and can be lowered once the model has been timed.
+When the turns or positions run out, the model gets one last call, when it can't use tools, to answer from what it has. The tools are still listed in the request but marked as not to be used, as removing them could make the model read the whole conversation again. With one chance to fix its answer, that's four responses at most.
 
-If the model fails, runs out of time or gives nothing that passes the checks, the player still sees the mistakes and better moves Stockfish found, and is told that the explanations are missing.
+The coach should feel quick, so the aim is for **each response to take under 10 seconds**. The limits are low for that reason: the model can test fewer ideas, but it already starts with Stockfish's best moves for each mistake. If responses take longer than that, the design needs to change. The 1 minute is a hard stop, not the expected wait.
+
+If the model stops or runs out of time while fixing its answer, any explanations that had already passed are kept. If there are none, the player still sees the mistakes and better moves Stockfish found, and is told that the explanations are missing.
 
 These limits and the search depth are starting points, to be adjusted while building.
 
@@ -205,6 +207,6 @@ Behavior is in the [spec](docs/spec.md), as numbered criteria.
 
 ## To check while building
 
-- That tool calls work from start to finish through LM Studio
-- How long a question takes, and whether the limits fit. Finding the mistakes should take a few seconds, so nearly all of the time is the model's
+- That tool calls work from start to finish through LM Studio, and that the model stops using them when told to
+- How long each of the model's responses takes, whether that's under 10 seconds, and whether the limits fit. Finding the mistakes should take a few seconds, so nearly all of the time is the model's
 - Whether the coach in Docker can reach LM Studio without opening it to the network

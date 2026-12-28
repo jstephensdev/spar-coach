@@ -15,10 +15,14 @@ export type Message =
   | { role: "tool"; toolCallId: string; content: string };
 
 export type Model = {
-  /** The model's next message. If `signal` stops it, the error is the signal's reason. */
+  /**
+   * The model's next message. If `signal` stops it, the error is the signal's reason. When it
+   * can't use tools any more, keep `tools` and set `canUseTools` to false. Leaving them out would
+   * change the start of the prompt, which many services keep so they don't have to read it again.
+   */
   chat: (
     messages: readonly Message[],
-    options?: { tools?: readonly Tool[]; signal?: AbortSignal },
+    options?: { tools?: readonly Tool[]; canUseTools?: boolean; signal?: AbortSignal },
   ) => Promise<Reply>;
 };
 
@@ -32,11 +36,12 @@ export function createModel({ url, name, key }: ModelSettings): Model {
   };
 
   return {
-    async chat(messages, { tools, signal } = {}) {
+    async chat(messages, { tools, canUseTools = true, signal } = {}) {
       const body = JSON.stringify({
         model: name,
         messages: messages.map(toWire),
         tools: tools?.map((tool) => ({ type: "function", function: tool })),
+        ...(!canUseTools && { tool_choice: "none" }),
       });
       // The errors below never include the original one, or what the service said, as
       // either can repeat the key (MODEL-03).
