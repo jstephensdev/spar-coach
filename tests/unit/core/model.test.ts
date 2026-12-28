@@ -54,6 +54,20 @@ test("AGENT-02: tools are offered, and the calls it makes are read", async () =>
   });
 });
 
+test("AGENT-05: tools can be offered but not used, which leaves the rest of the request the same", async () => {
+  const tool: Tool = { name: "look", description: "Looks.", parameters: { type: "object" } };
+  const sent = serviceSays(answer({ content: "Hi" }));
+
+  await createModel(SETTINGS).chat(HELLO, { tools: [tool], canUseTools: false });
+
+  expect(sent.body()).toEqual({
+    model: "some/model",
+    messages: HELLO,
+    tools: [{ type: "function", function: tool }],
+    tool_choice: "none",
+  });
+});
+
 test("AGENT-03: a call without arguments is still read", async () => {
   serviceSays(answer({ tool_calls: [{ id: "c1", type: "function", function: { name: "look" } }] }));
 
