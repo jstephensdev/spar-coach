@@ -140,7 +140,7 @@ test.each([
   [
     "from a newer version",
     file({ version: 3 }),
-    "That backup is from a newer version of Spar, which the coach can't read yet.",
+    "That backup is from a newer version of Spar. The coach can't read it yet.",
   ],
   ["with no version", file({ version: undefined }), DAMAGED],
   ["without its list of games", file({ games: "none" }), DAMAGED],

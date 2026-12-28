@@ -14,7 +14,7 @@ export const MAX_BACKUP_BYTES = 50 * 1024 * 1024;
 
 const NOT_OURS = "That file isn't a Spar backup.";
 const OLDER = "That backup is from an older version of Spar. Save a new one in Spar's Settings.";
-const NEWER = "That backup is from a newer version of Spar, which the coach can't read yet.";
+const NEWER = "That backup is from a newer version of Spar. The coach can't read it yet.";
 const TOO_BIG = "That file is too big to be a Spar backup.";
 const DAMAGED = "That backup is damaged, so nothing was loaded.";
 

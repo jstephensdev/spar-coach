@@ -1,7 +1,10 @@
 import { once } from "node:events";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { request } from "node:http";
 import type { AddressInfo } from "node:net";
-import { afterEach, expect, test, vi } from "vitest";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { afterAll, afterEach, expect, test, vi } from "vitest";
 import { MAX_BACKUP_BYTES, type FinishedGame } from "../../../src/core/backup";
 import { startEngine } from "../../../src/core/engineProcess";
 import type { Mistake } from "../../../src/core/mistakeFinder";
@@ -54,6 +57,17 @@ function fakeStockfish(scores: Record<number, number> = {}) {
   return { stockfish, quit };
 }
 
+/** Stands in for the built page, with a file beside it that isn't part of it. */
+const folder = mkdtempSync(join(tmpdir(), "coach-"));
+const PAGE = join(folder, "web");
+mkdirSync(join(PAGE, "assets"), { recursive: true });
+writeFileSync(join(PAGE, "index.html"), "<title>The page</title>");
+writeFileSync(join(PAGE, "assets", "index-1.js"), "// The script");
+writeFileSync(join(PAGE, "assets", "index-1.css"), "/* The style */");
+writeFileSync(join(PAGE, "icon.svg"), "<svg />");
+writeFileSync(join(folder, "secret.html"), "Not for the page");
+afterAll(() => rmSync(folder, { recursive: true }));
+
 const closers: (() => void)[] = [];
 afterEach(() => {
   closers.splice(0).forEach((close) => close());
@@ -62,7 +76,7 @@ afterEach(() => {
 
 /** Starts the server on a free port, and gives its address. */
 async function start(startStockfish: () => Stockfish = () => fakeStockfish().stockfish) {
-  const server = createServer(startStockfish);
+  const server = createServer(startStockfish, PAGE);
   server.listen(0, "127.0.0.1");
   await once(server, "listening");
   closers.push(() => {
@@ -220,6 +234,38 @@ test("PAGE-10: closing the page during a run stops Stockfish", async () => {
   await expect(run).rejects.toThrow();
   await vi.waitFor(() => expect(quit).toHaveBeenCalled());
 });
+
+test.each([
+  ["/", "text/html; charset=utf-8", "<title>The page</title>"],
+  ["/assets/index-1.js", "text/javascript; charset=utf-8", "// The script"],
+  ["/assets/index-1.css", "text/css; charset=utf-8", "/* The style */"],
+  ["/icon.svg", "image/svg+xml", "<svg />"],
+])("PAGE-01: the browser is given the page's file %s", async (path, type, content) => {
+  const response = await fetch(`${await start()}${path}`);
+
+  expect(response.status).toBe(200);
+  expect(response.headers.get("Content-Type")).toBe(type);
+  expect(await response.text()).toBe(content);
+});
+
+test("PAGE-01: Docker's health check, which asks for no content, is answered", async () => {
+  const response = await fetch(await start(), { method: "HEAD" });
+
+  expect(response.status).toBe(200);
+});
+
+test.each(["/../secret.html", "/%2e%2e/secret.html", "/assets", "/missing.js"])(
+  "PRIVATE-03: %s isn't part of the page, so it isn't found",
+  async (path) => {
+    // `fetch` would tidy the path first.
+    const sent = request({ port: new URL(await start()).port, host: "127.0.0.1", path });
+    sent.end();
+    const [response] = await once(sent, "response");
+    response.resume();
+
+    expect(response.statusCode).toBe(404);
+  },
+);
 
 /** Loads a backup with these headers, which `fetch` doesn't allow to be set. Gives the status. */
 async function loadWith(address: string, headers: Record<string, string>) {
