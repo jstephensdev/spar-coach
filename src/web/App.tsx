@@ -3,6 +3,7 @@ import type { FinishedGame } from "../core/backup";
 import { describeOutcome } from "../core/words";
 import type { SavedReview } from "../server/reviews";
 import { GameList, type Filters } from "./GameList";
+import type { ShownMistake } from "./MistakeList";
 import { describeDate, summarize } from "./gameWords";
 import { Review } from "./Review";
 import { Robot } from "./Robot";
@@ -87,6 +88,13 @@ export function App() {
     else void run(game);
   }
 
+  const aboutReview = view.at === "review" && (
+    <AboutReview
+      {...view}
+      hasEarlier={!!loaded?.reviews.has(view.game.id)}
+      onReviewAgain={() => run(view.game)}
+    />
+  );
   const showGames = () => setView({ at: "games" });
   // Not while it's working, as there's no way to stop that yet.
   const isWorking = view.at === "loading" || view.at === "running";
@@ -157,13 +165,14 @@ export function App() {
           ))}
         {view.at === "review" &&
           (view.review.mistakes.length ? (
-            <Review game={view.game} mistakes={view.review.mistakes}>
-              <AboutReview {...view} onReviewAgain={() => run(view.game)} />
+            <Review game={view.game} mistakes={withExplanations(view.review)}>
+              {aboutReview}
+              <Notice {...view.review} />
             </Review>
           ) : (
             <Message title="Stockfish found no mistakes in this game">
               <p>{describeOutcome(view.game.outcome, view.game.playerColor)}</p>
-              <AboutReview {...view} onReviewAgain={() => run(view.game)} />
+              {aboutReview}
               <button className="primary" onClick={showGames}>
                 Choose another game
               </button>
@@ -182,15 +191,48 @@ export function App() {
   );
 }
 
-type AboutReviewProps = { review: SavedReview; isSaved: boolean; onReviewAgain: () => void };
+/** Every mistake, with the model's explanation added to the ones it chose. */
+const withExplanations = ({ mistakes, explained }: SavedReview): ShownMistake[] =>
+  mistakes.map((mistake) => {
+    const moment = explained?.moments.find(({ moveNumber }) => moveNumber === mistake.moveNumber);
+    // The model can choose any of Stockfish's best moves, and its reasons are about that one.
+    return moment ? { ...moment, best: moment.better } : mistake;
+  });
+
+/** Why explanations are missing, if any are (PAGE-12, PAGE-13, CHECK-05). */
+function Notice({ explained, problem }: SavedReview) {
+  let text = problem;
+  if (!explained) {
+    text ??=
+      "The AI coach isn't connected yet. These are the mistakes Stockfish found, with a better move for each.";
+  } else if (explained.leftOut === 1) {
+    text = "One explanation was left out, because it didn't pass the checks.";
+  } else if (explained.leftOut) {
+    text = `${explained.leftOut} explanations were left out, because they didn't pass the checks.`;
+  }
+  return text && <p className="notice">{text}</p>;
+}
+
+type AboutReviewProps = {
+  review: SavedReview;
+  isSaved: boolean;
+  /** Whether there's a saved review of the same game. */
+  hasEarlier: boolean;
+  onReviewAgain: () => void;
+};
 
 /** When a review was made and by what (SAVE-03), with a button to replace it (SAVE-04). */
-function AboutReview({ review, isSaved, onReviewAgain }: AboutReviewProps) {
+function AboutReview({ review, isSaved, hasEarlier, onReviewAgain }: AboutReviewProps) {
+  // Without who made the model, as in "google/gemma-4-e4b".
+  const madeBy = review.explained?.model.split("/").at(-1) ?? "Stockfish";
   return (
     <div className="about">
       <p className="soft">
-        Reviewed {describeDate(review.reviewedAt)} with Stockfish
-        {!isSaved && ". This review couldn't be saved, so it's gone when you leave this screen."}
+        Reviewed {describeDate(review.reviewedAt)} with {madeBy}
+        {!isSaved &&
+          (hasEarlier
+            ? ". This one isn't saved, and your earlier review is kept."
+            : ". This review couldn't be saved, so it's gone when you leave this screen.")}
       </p>
       <button onClick={onReviewAgain}>Review again</button>
     </div>

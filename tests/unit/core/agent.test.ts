@@ -496,6 +496,50 @@ test("CHECK-05: if the model stops during the fix, the moments that passed are k
   expect(await coachGame(GAME, fakeStockfish().stockfish, model)).toMatchObject(ONE_PASSED);
 });
 
+test("PAGE-11: the mistakes come with the explanations, all in the order they were played", async () => {
+  const { model } = fakeModel(answer(ROOK));
+
+  const coaching = await coachGame(GAME, fakeStockfish().stockfish, model);
+
+  expect(coaching).toMatchObject({
+    kind: "explained",
+    mistakes: [{ moveNumber: 3 }, { moveNumber: 7 }],
+    moments: [{ moveNumber: 7 }],
+  });
+});
+
+test.each([
+  ["explaining", []],
+  ["fixing an answer that's partly right", [answer(ROOK, moment(3, "A9"))]],
+])("SAVE-05: stopped while %s, it stops the model and gives nothing", async (_, first) => {
+  const controller = new AbortController();
+  let signal: AbortSignal | undefined;
+  const { model } = fakeModel(...first, () => {
+    controller.abort();
+    return never();
+  });
+  const chat: Model["chat"] = (messages, options) => {
+    signal = options?.signal;
+    return model.chat(messages, options);
+  };
+
+  const run = coachGame(GAME, fakeStockfish().stockfish, { chat }, controller.signal);
+
+  await expect(run).rejects.toThrow("aborted");
+  expect(signal!.aborted).toBe(true);
+});
+
+test("SAVE-05: stopped while finding the mistakes, it doesn't ask the model", async () => {
+  const controller = new AbortController();
+  controller.abort();
+  const { model, turns } = fakeModel(answer(ROOK, QUEEN));
+
+  const run = coachGame(GAME, fakeStockfish().stockfish, model, controller.signal);
+
+  await expect(run).rejects.toBe(controller.signal.reason);
+  expect(turns).toHaveLength(0);
+});
+
 test("AGENT-06: a run that ends early leaves no timer behind", async () => {
   vi.useFakeTimers();
 

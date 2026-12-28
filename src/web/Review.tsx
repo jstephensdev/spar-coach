@@ -2,10 +2,9 @@ import { Chess, DEFAULT_POSITION, type Color } from "chess.js";
 import { useRef, useState, type ReactNode } from "react";
 import { flushSync } from "react-dom";
 import type { FinishedGame } from "../core/backup";
-import type { Mistake } from "../core/mistakeFinder";
 import { Board, type Arrow } from "./board/Board";
 import { Clock } from "./Clock";
-import { MistakeList } from "./MistakeList";
+import { MistakeList, type ShownMistake } from "./MistakeList";
 import { MoveList, moveName } from "./MoveList";
 import "./Review.css";
 
@@ -15,7 +14,7 @@ const movesBefore = (moveNumber: number, player: Color) =>
 
 type ReviewProps = {
   game: FinishedGame;
-  mistakes: Mistake[];
+  mistakes: ShownMistake[];
   /** Goes under the title. */
   children?: ReactNode;
 };
@@ -25,10 +24,15 @@ export function Review({ game, mistakes, children }: ReviewProps) {
   const { moves, playerColor: player } = game;
   const [history] = useState(() => historyOf(game));
   const places = mistakes.map((mistake) => movesBefore(mistake.moveNumber, player));
+  // The first that's explained, or else the first of them all.
+  const first = Math.max(
+    0,
+    mistakes.findIndex((mistake) => mistake.whyMistake),
+  );
   // How many moves have been played in the position shown.
-  const [at, setAt] = useState(places[0] ?? 0);
+  const [at, setAt] = useState(places[first] ?? 0);
   // Which mistake is open. It stays open while the player steps on from it.
-  const [open, setOpen] = useState(0);
+  const [open, setOpen] = useState(first);
   const board = useRef<HTMLDivElement>(null);
   const end = moves.length;
   const shown = mistakes[places.indexOf(at)];
@@ -110,7 +114,7 @@ function historyOf({ moves }: FinishedGame) {
   return chess.history({ verbose: true });
 }
 
-function arrowsFor({ played, best }: Mistake, position: string): Arrow[] {
+function arrowsFor({ played, best }: ShownMistake, position: string): Arrow[] {
   const arrow = (kind: Arrow["kind"], san: string): Arrow => {
     const { from, to } = new Chess(position).move(san);
     return { kind, from, to };

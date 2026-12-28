@@ -69,11 +69,28 @@ export const MISTAKES: Mistake[] = [
   },
 ];
 
-/** Answers the page's request for a game's mistakes in place of the server. */
-export const giveMistakes = (page: Page, mistakes: Mistake[]) =>
+/** What a model could have written about the second one. */
+export const EXPLAINED: SavedReview["explained"] = {
+  model: "google/gemma-4-e4b",
+  leftOut: 1,
+  moments: MISTAKES.slice(1).map(({ moveNumber, played, best, timeLeftMs }) => ({
+    ...{ moveNumber, played, better: best, timeLeftMs },
+    whyMistake: "The bot's bishop can take this rook, and you only get the bishop back for it.",
+    whyBetter: "This moves your knight out of danger and attacks the pawn that was after it.",
+    howToImprove: "Before each move, look at which of your pieces the bot could take next.",
+  })),
+};
+
+/** Answers the page's request to review a game in place of the server. */
+export const giveMistakes = (
+  page: Page,
+  mistakes: Mistake[],
+  explained?: SavedReview["explained"],
+) =>
   page.route("**/api/games/*/review", (route) => {
     const gameId = route.request().url().split("/").at(-2)!;
-    const review: SavedReview = { gameId, reviewedAt: Date.UTC(2026, 11, 21, 12), mistakes };
+    const reviewedAt = Date.UTC(2026, 11, 21, 12);
+    const review: SavedReview = { gameId, reviewedAt, mistakes, explained };
     return route.fulfill({ json: { review, isSaved: true } });
   });
 

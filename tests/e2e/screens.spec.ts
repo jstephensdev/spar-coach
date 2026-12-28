@@ -1,6 +1,14 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
-import { backup, giveMistakes, loadGames, openMistakes, sideways } from "./coach";
+import {
+  backup,
+  EXPLAINED,
+  giveMistakes,
+  loadGames,
+  MISTAKES,
+  openMistakes,
+  sideways,
+} from "./coach";
 
 const coachFirst = (page: Page) => page.getByRole("button", { name: "Coach me" }).first().click();
 
@@ -53,6 +61,15 @@ const SCREENS: [title: string, text: string, open: (page: Page) => Promise<unkno
     },
   ],
   ["Your biggest mistakes · Spar Coach", "The AI coach isn't connected yet.", openMistakes],
+  [
+    "Your biggest mistakes · Spar Coach",
+    "Practice this",
+    async (page) => {
+      await giveMistakes(page, MISTAKES, EXPLAINED);
+      await loadGames(page);
+      await coachFirst(page);
+    },
+  ],
   [
     "Your biggest mistakes · Spar Coach",
     "Stockfish found no mistakes in this game",

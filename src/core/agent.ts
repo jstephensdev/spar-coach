@@ -1,7 +1,7 @@
 import { ANSWER_FORMAT, checkAnswer, MOST, type Moment } from "./answer";
 import type { FinishedGame } from "./backup";
 import { createFallback, type Fallback } from "./fallback";
-import { findMistakes, type Mistake } from "./mistakeFinder";
+import { findMistakes, inOrder, type Mistake } from "./mistakeFinder";
 import type { Message, Model, Reply } from "./model";
 import { createResults, type Results } from "./results";
 import type { Stockfish } from "./stockfish";
@@ -11,7 +11,7 @@ import { describeOutcome, describeTime } from "./words";
 /** How a run ended. */
 export type Coaching =
   /** The key mistakes, explained, and how many were left out (CHECK-05). */
-  | { kind: "explained"; moments: Moment[]; leftOut: number }
+  | { kind: "explained"; mistakes: Mistake[]; moments: Moment[]; leftOut: number }
   /** Only what Stockfish found (PAGE-11). */
   | ({ kind: "unexplained" } & Fallback)
   | { kind: "no-mistakes" };
@@ -44,24 +44,30 @@ const ANSWER_NOW = "You can't use any more tools. Write your answer now, from wh
 /**
  * Finds a game's biggest mistakes, and has the model explain the ones with the most useful
  * lessons. Whatever goes wrong with the model, the mistakes are still given. If they can't
- * be found, the run ends with an error (FIND-10).
+ * be found, the run ends with an error (FIND-10). If `pageClosed` goes off,
+ * the model is stopped and the run ends with its reason. Stopping Stockfish is left to the caller.
  */
 export async function coachGame(
   game: FinishedGame,
   stockfish: Stockfish,
   model: Model,
+  pageClosed?: AbortSignal,
 ): Promise<Coaching> {
-  const time = startTimer();
+  const time = startTimer(pageClosed);
   try {
     const results = createResults();
     const mistakes = await findMistakes(game, stockfish, results);
+    pageClosed?.throwIfAborted();
     if (!mistakes.length) return { kind: "no-mistakes" }; // FIND-07
+    const played = inOrder(mistakes);
     try {
       const run = { stockfish, model, results, time };
       const { moments, leftOut } = await explain(game, mistakes, run);
-      if (moments.length) return { kind: "explained", moments, leftOut };
+      pageClosed?.throwIfAborted();
+      if (moments.length) return { kind: "explained", mistakes: played, moments, leftOut };
       return { kind: "unexplained", ...createFallback(mistakes, "failed-checks") };
     } catch (error) {
+      pageClosed?.throwIfAborted();
       if (!time.signal.aborted) console.error(error);
       const reason = time.signal.aborted ? "out-of-time" : "stopped";
       return { kind: "unexplained", ...createFallback(mistakes, reason) };
@@ -77,14 +83,15 @@ type Timer = {
   stop(): void;
 };
 
-/** When the time is up, `signal` stops the model, and anything in `limit` fails. */
-function startTimer(): Timer {
+/** When the time is up or the page is closed, `signal` stops the model, and `limit` fails. */
+function startTimer(pageClosed?: AbortSignal): Timer {
   const controller = new AbortController();
   const { signal } = controller;
   const timer = setTimeout(() => controller.abort(new Error("The run is out of time")), TIME_MS);
   const isUp = new Promise<never>((_, reject) => {
     signal.addEventListener("abort", () => reject(signal.reason));
   });
+  pageClosed?.addEventListener("abort", () => controller.abort(pageClosed.reason));
   isUp.catch(() => {}); // It may be up while nothing is waiting for it.
   return {
     signal,

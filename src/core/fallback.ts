@@ -1,4 +1,4 @@
-import type { Mistake } from "./mistakeFinder";
+import { inOrder, type Mistake } from "./mistakeFinder";
 
 /** Why there are no explanations, in words for the player (PAGE-12). */
 const REASONS = {
@@ -20,6 +20,6 @@ export type Fallback = {
 export function createFallback(mistakes: readonly Mistake[], reason: FallbackReason): Fallback {
   return {
     message: `${REASONS[reason]} The explanations are missing, but Stockfish still found your biggest mistakes and a better move for each.`,
-    mistakes: mistakes.toSorted((a, b) => a.moveNumber - b.moveNumber),
+    mistakes: inOrder(mistakes),
   };
 }

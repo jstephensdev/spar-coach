@@ -5,7 +5,7 @@ import type { SavedReview } from "../server/reviews";
 export const loadBackup = (file: File) =>
   post<{ games: FinishedGame[]; reviews: SavedReview[] }>("/api/backup", { body: file });
 
-/** Finds a game's mistakes, and saves them as its review. */
+/** Finds a game's mistakes, with explanations if a model is connected, and saves its review. */
 export const reviewGame = (game: FinishedGame) =>
   post<{ review: SavedReview; isSaved: boolean }>(`/api/games/${game.id}/review`);
 
