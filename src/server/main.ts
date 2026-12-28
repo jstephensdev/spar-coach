@@ -2,6 +2,7 @@ import { join } from "node:path";
 import { startEngine } from "../core/engineProcess";
 import { createStockfish } from "../core/stockfish";
 import { createStockfishPool } from "../core/stockfishPool";
+import { connect } from "./connection";
 import { createServer } from "./server";
 
 /** The port inside Docker. compose.yaml makes it 8090 on this computer. */
@@ -13,6 +14,6 @@ const REVIEWS = "private/reviews";
 
 const startStockfish = () => createStockfishPool(() => createStockfish(startEngine()));
 
-createServer(startStockfish, PAGE, REVIEWS).listen(PORT, () =>
+createServer(startStockfish, PAGE, REVIEWS, connect(process.env)).listen(PORT, () =>
   console.log("Spar Coach is running"),
 );

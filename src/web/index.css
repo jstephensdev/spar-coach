@@ -278,6 +278,13 @@ button:hover,
   padding: 1.5rem;
 }
 
+.coach-line {
+  display: grid;
+  gap: 0.25rem;
+  margin-bottom: 1rem;
+  overflow-wrap: anywhere;
+}
+
 .filters {
   display: flex;
   flex-wrap: wrap;

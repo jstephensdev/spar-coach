@@ -1,10 +1,11 @@
 import { createEvent, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { expect, test, vi } from "vitest";
+import { beforeEach, expect, test, vi } from "vitest";
 import type { Moment } from "../../../src/core/answer";
 import type { FinishedGame } from "../../../src/core/backup";
 import type { Mistake } from "../../../src/core/mistakeFinder";
 import type { SavedReview } from "../../../src/server/reviews";
+import type { CoachStatus } from "../../../src/server/server";
 import { App } from "../../../src/web/App";
 
 /** Made-up games. */
@@ -51,11 +52,21 @@ const reply = (status: number, body: object) => () =>
   Promise.resolve(new Response(JSON.stringify(body), { status }));
 const never = () => new Promise<Response>(() => {});
 
+/** What the server says about the model, asked for apart from the rest. No model is set at first. */
+const aboutCoach = vi.fn<() => Promise<Response>>();
+beforeEach(() => {
+  aboutCoach.mockReset().mockImplementation(async () => Response.json({}));
+});
+const coachIs = (status: CoachStatus) =>
+  aboutCoach.mockImplementation(async () => Response.json(status));
+
 /** Stands in for the server, which gives these answers in order. */
 function serverGives(...answers: (() => Promise<Response>)[]) {
   const server = vi.fn<typeof fetch>();
   for (const answer of answers) server.mockImplementationOnce(answer);
-  vi.stubGlobal("fetch", server);
+  vi.stubGlobal("fetch", (...request: Parameters<typeof fetch>) =>
+    request[0] === "/api/coach" ? aboutCoach() : server(...request),
+  );
   return server;
 }
 
@@ -592,10 +603,11 @@ const PROBLEM =
   "The AI model ran out of time. The explanations are missing, but Stockfish still found your biggest mistakes and a better move for each.";
 
 async function openSaved(saved: SavedReview) {
-  serverGives(reply(200, { games: [LOST, DRAWN], reviews: [saved] }));
+  const server = serverGives(reply(200, { games: [LOST, DRAWN], reviews: [saved] }));
   render(<App />);
   await choose();
   await userEvent.click(await screen.findByRole("button", { name: "See review" }));
+  return server;
 }
 
 test("PAGE-06, PAGE-07, PAGE-09: with a model, the review opens with every mistake and the explanations", async () => {
@@ -641,9 +653,9 @@ test.each([
 });
 
 test("SAVE-04: if a new review isn't saved, the page says that the earlier one is kept", async () => {
-  await openSaved(EXPLAINED);
+  const server = await openSaved(EXPLAINED);
   const worse = { ...review(mistake(1), mistake(2)), problem: PROBLEM };
-  vi.mocked(fetch).mockImplementationOnce(reply(200, { review: worse, isSaved: false }));
+  server.mockImplementationOnce(reply(200, { review: worse, isSaved: false }));
 
   await userEvent.click(screen.getByRole("button", { name: "Review again" }));
 
@@ -653,4 +665,108 @@ test("SAVE-04: if a new review isn't saved, the page says that the earlier one i
   await userEvent.click(screen.getByRole("button", { name: "Your games" }));
   await userEvent.click(screen.getByRole("button", { name: "See review" }));
   expect(await screen.findByText("Why 2 was a mistake.")).toBeInTheDocument();
+});
+
+const MODEL = "google/gemma-4-e4b";
+async function openGames() {
+  serverGives(games, never);
+  render(<App />);
+  await choose();
+  await heading("Which game do you want to look at?");
+}
+
+test("PAGE-02: with no model set, the games don't mention one", async () => {
+  await openGames();
+
+  expect(document.body).not.toHaveTextContent("AI coach");
+});
+
+test("PAGE-02: a model that can be reached is named above the games", async () => {
+  coachIs({ name: MODEL });
+  await openGames();
+
+  expect(screen.getByText("AI coach: gemma-4-e4b, connected")).toBeInTheDocument();
+  expect(document.body).not.toHaveTextContent("will be sent");
+});
+
+test.each([
+  [
+    { name: MODEL, problem: "It can't be reached." },
+    "gemma-4-e4b, not connected. It can't be reached.",
+  ],
+  [
+    { problem: "MODEL_NAME is missing from .env." },
+    "not connected. MODEL_NAME is missing from .env.",
+  ],
+])("PAGE-02, MODEL-01: if something is wrong, the page says what", async (status, text) => {
+  coachIs(status);
+  await openGames();
+
+  expect(
+    screen.getByText(`AI coach: ${text} You can still see the mistakes Stockfish finds.`),
+  ).toBeInTheDocument();
+  expect(screen.getAllByRole("button", { name: "Coach me" })).toHaveLength(2);
+});
+
+test("PAGE-02: the model is checked again on the way back to the games", async () => {
+  coachIs({ name: MODEL, problem: "It can't be reached." });
+  await openSaved(EXPLAINED);
+  coachIs({ name: MODEL });
+
+  await userEvent.click(screen.getByRole("button", { name: "Your games" }));
+
+  expect(await screen.findByText("AI coach: gemma-4-e4b, connected")).toBeInTheDocument();
+});
+
+test("PAGE-02: if that check fails, the games are still shown", async () => {
+  await openSaved(EXPLAINED);
+  aboutCoach.mockRejectedValue(new TypeError("Failed to fetch"));
+
+  await userEvent.click(screen.getByRole("button", { name: "Your games" }));
+
+  expect(await heading("Which game do you want to look at?")).toBeInTheDocument();
+});
+
+test("PRIVATE-04: if the model is on another computer, the page says so before a game is chosen", async () => {
+  coachIs({ name: MODEL, sentTo: "api.model.test" });
+  await openGames();
+
+  expect(
+    screen.getByText(
+      "The game you choose will be sent to api.model.test. Nothing else in your backup is sent.",
+    ),
+  ).toBeInTheDocument();
+});
+
+test("PRIVATE-04: the first screen doesn't promise more than it can", () => {
+  serverGives();
+  render(<App />);
+
+  expect(document.body).toHaveTextContent(
+    "Your games stay on this computer, unless you connect an AI model that runs somewhere else.",
+  );
+});
+
+test("PAGE-05: with a model, the page says that it can take longer", async () => {
+  coachIs({ name: MODEL });
+  await openGames();
+
+  await userEvent.click(screen.getAllByRole("button", { name: "Coach me" })[0]!);
+
+  expect(screen.getByRole("status")).toHaveTextContent("This can take up to a minute.");
+  expect(screen.getByRole("status")).toHaveTextContent(
+    "Finding and explaining your biggest mistakes",
+  );
+});
+
+test("PAGE-13: a review from before a model was connected says how to get explanations", async () => {
+  coachIs({ name: MODEL });
+  await openSaved(review(mistake(1), mistake(2)));
+
+  expect(
+    screen.getByText(
+      'This review was made without the AI coach. Choose "Review again" to get explanations.',
+    ),
+  ).toBeInTheDocument();
+  expect(document.body).not.toHaveTextContent("isn't connected yet");
 });

@@ -2,12 +2,14 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { FinishedGame } from "../core/backup";
 import { describeOutcome } from "../core/words";
 import type { SavedReview } from "../server/reviews";
+import type { CoachStatus } from "../server/server";
+import { CoachLine } from "./CoachLine";
 import { GameList, type Filters } from "./GameList";
 import type { ShownMistake } from "./MistakeList";
-import { describeDate, summarize } from "./gameWords";
+import { describeDate, shortName, summarize } from "./gameWords";
 import { Review } from "./Review";
 import { Robot } from "./Robot";
-import { loadBackup, reviewGame } from "./server";
+import { checkCoach, loadBackup, reviewGame } from "./server";
 import { useFileDrop } from "./useFileDrop";
 
 /** The last backup that was loaded. */
@@ -44,6 +46,7 @@ export function App() {
   // Kept here so that they're still set after looking at a game.
   const [filters, setFilters] = useState<Filters>({});
   const [view, setView] = useState<View>({ at: "start" });
+  const [coach, setCoach] = useState<CoachStatus>({});
   const main = useRef<HTMLElement>(null);
 
   useEffect(() => {
@@ -57,6 +60,9 @@ export function App() {
     setView({ at: "loading" });
     try {
       const { games, reviews } = await loadBackup(file);
+      // Before the games are shown, so the player knows if one will be sent (PRIVATE-04). Not at the
+      // same time as the backup, as reading that can keep the server too busy to check.
+      setCoach(await checkCoach());
       const byGame = new Map(reviews.map((review) => [review.gameId, review]));
       setLoaded({ fileName: file.name, games, reviews: byGame });
       setFilters({});
@@ -95,7 +101,11 @@ export function App() {
       onReviewAgain={() => run(view.game)}
     />
   );
-  const showGames = () => setView({ at: "games" });
+  function showGames() {
+    setView({ at: "games" });
+    // It may have been started or stopped since. If this fails, what's shown stays.
+    checkCoach().then(setCoach, () => {});
+  }
   // Not while it's working, as there's no way to stop that yet.
   const isWorking = view.at === "loading" || view.at === "running";
   /** Whether there are games to go back to. */
@@ -136,8 +146,11 @@ export function App() {
         <div role="status">
           {view.at === "loading" && <Progress title="Loading your backup" />}
           {view.at === "running" && (
-            <Progress title="Looking through your game" step="Finding your biggest mistakes">
-              This takes up to 10 seconds.
+            <Progress
+              title="Looking through your game"
+              step={`Finding${coach.name ? " and explaining" : ""} your biggest mistakes`}
+            >
+              {coach.name ? "This can take up to a minute." : "This takes up to 10 seconds."}
             </Progress>
           )}
         </div>
@@ -153,7 +166,9 @@ export function App() {
         {view.at === "games" &&
           loaded &&
           (loaded.games.length ? (
-            <GameList {...loaded} filters={filters} onFilter={setFilters} onChoose={open} />
+            <GameList {...loaded} filters={filters} onFilter={setFilters} onChoose={open}>
+              <CoachLine {...coach} />
+            </GameList>
           ) : (
             <Message title="No finished games in this backup">
               <p>
@@ -167,7 +182,7 @@ export function App() {
           (view.review.mistakes.length ? (
             <Review game={view.game} mistakes={withExplanations(view.review)}>
               {aboutReview}
-              <Notice {...view.review} />
+              <Notice review={view.review} hasCoach={!!coach.name} />
             </Review>
           ) : (
             <Message title="Stockfish found no mistakes in this game">
@@ -199,12 +214,15 @@ const withExplanations = ({ mistakes, explained }: SavedReview): ShownMistake[] 
     return moment ? { ...moment, best: moment.better } : mistake;
   });
 
+type NoticeProps = { review: SavedReview; hasCoach: boolean };
+
 /** Why explanations are missing, if any are (PAGE-12, PAGE-13, CHECK-05). */
-function Notice({ explained, problem }: SavedReview) {
+function Notice({ review: { explained, problem }, hasCoach }: NoticeProps) {
   let text = problem;
   if (!explained) {
-    text ??=
-      "The AI coach isn't connected yet. These are the mistakes Stockfish found, with a better move for each.";
+    text ??= hasCoach
+      ? 'This review was made without the AI coach. Choose "Review again" to get explanations.'
+      : "The AI coach isn't connected yet. These are the mistakes Stockfish found, with a better move for each.";
   } else if (explained.leftOut === 1) {
     text = "One explanation was left out, because it didn't pass the checks.";
   } else if (explained.leftOut) {
@@ -223,8 +241,7 @@ type AboutReviewProps = {
 
 /** When a review was made and by what (SAVE-03), with a button to replace it (SAVE-04). */
 function AboutReview({ review, isSaved, hasEarlier, onReviewAgain }: AboutReviewProps) {
-  // Without who made the model, as in "google/gemma-4-e4b".
-  const madeBy = review.explained?.model.split("/").at(-1) ?? "Stockfish";
+  const madeBy = review.explained ? shortName(review.explained.model) : "Stockfish";
   return (
     <div className="about">
       <p className="soft">
@@ -259,8 +276,8 @@ function Start({ isFileOver, onChoose }: StartProps) {
       <p className="promise">
         <span aria-hidden="true">✓</span>
         <span>
-          <strong>Your games stay on this computer.</strong> The coach only reads the backup and
-          never changes it.
+          <strong>Your games stay on this computer</strong>, unless you connect an AI model that
+          runs somewhere else. The coach only reads the backup and never changes it.
         </span>
       </p>
     </>

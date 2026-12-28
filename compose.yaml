@@ -7,6 +7,10 @@ services:
     env_file:
       - path: .env
         required: false
+    # Lets the coach reach this computer as host.docker.internal, which MODEL_URL uses. Docker
+    # Desktop on Mac and Windows already does this, but Linux needs it added.
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     init: true
     # Only this computer can open the page (PRIVATE-02).
     ports:

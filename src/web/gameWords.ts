@@ -32,3 +32,6 @@ export function summarize(game: FinishedGame): string {
   const { result, how, date, difficulty, ratings, color } = describeGame(game);
   return [`${result} ${how}`, date, difficulty, ratings, color].join(" · ");
 }
+
+/** A model's name without who made it, as in "google/gemma-4-e4b". */
+export const shortName = (model: string) => model.split("/").at(-1)!;

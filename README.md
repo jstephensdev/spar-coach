@@ -2,11 +2,11 @@
 
 A chess coach for games played in [Spar](https://github.com/jstephensdev/spar). It reads a Spar backup, looks at one finished game, and explains the two or three mistakes that mattered most: what went wrong, what was better, and how to improve.
 
-> **Status:** in progress. You can load a backup, choose a game, and see the biggest mistakes Stockfish finds with a better move for each. Each review is saved, so you can open it again. The AI coach that explains them is built, but can't be connected to a model yet. See the [build order](DESIGN.md#build-order).
+> **Status:** in progress. You can load a backup, choose a game, and see the biggest mistakes Stockfish finds with a better move for each. Each review is saved, so you can open it again. An AI model can be connected to explain them, but that hasn't been tried with a real model yet. See the [build order](DESIGN.md#build-order).
 
 ## Run it now
 
-You need [Docker](https://www.docker.com/).
+You need [Docker](https://www.docker.com/), on Linux, Mac or Windows. On Windows, run the commands in PowerShell.
 
 On Linux only, first give the coach a folder it can save reviews in. It runs as user 1000 inside Docker:
 
@@ -20,7 +20,7 @@ Then, from this folder:
 docker compose up -d --build coach
 ```
 
-Then open http://localhost:8090 and choose a backup, which you can save in Spar's Settings. Only your computer can open the page, and your games stay on it.
+Then open http://localhost:8090 and choose a backup, which you can save in Spar's Settings. Only your computer can open the page, and your games stay on it unless you connect an AI model that runs somewhere else.
 
 Reviews are saved in `private/reviews/` in this folder, which git ignores. Delete a file there to remove that review.
 
@@ -29,6 +29,32 @@ To stop it:
 ```bash
 docker compose down
 ```
+
+## Connecting an AI model
+
+The coach works without one, but only shows the mistakes Stockfish finds, without explanations.
+
+1. In [LM Studio](https://lmstudio.ai/), download and load `google/gemma-4-e4b`, then start its server.
+
+   On Linux with Docker Engine, start it with this command instead, so that the coach can reach it from inside Docker. Docker Desktop doesn't need it on any system. LM Studio then listens on Docker's own address, which other computers normally can't reach:
+
+   ```bash
+   lms server start --port 1234 --bind $(docker network inspect bridge -f '{{(index .IPAM.Config 0).Gateway}}')
+   ```
+
+2. Copy the example settings. They're for LM Studio on the same computer. To use another model, change them.
+
+   ```bash
+   cp .env.example .env
+   ```
+
+3. Start the coach again, and load your backup.
+
+   ```bash
+   docker compose up -d
+   ```
+
+The line above your games says whether the model is connected, and what to do if it isn't.
 
 ## How it will work when it's finished
 

@@ -28,12 +28,8 @@ export type Model = {
 
 /** Talks to a model through an OpenAI-style API. */
 export function createModel({ url, name, key }: ModelSettings): Model {
-  const token = key?.trim();
-  const address = `${url.replace(/\/+$/, "")}/chat/completions`;
-  const headers = {
-    "Content-Type": "application/json",
-    ...(token && { Authorization: `Bearer ${token}` }),
-  };
+  const address = addressOf(url, "chat/completions");
+  const headers = { "Content-Type": "application/json", ...authorization(key) };
 
   return {
     async chat(messages, { tools, canUseTools = true, signal } = {}) {
@@ -68,6 +64,23 @@ export function createModel({ url, name, key }: ModelSettings): Model {
     },
   };
 }
+
+/** The names of the service's models, or nothing if it doesn't give them. */
+export async function listModels(
+  { url, key }: ModelSettings,
+  signal: AbortSignal,
+): Promise<unknown[] | undefined> {
+  const options: RequestInit = { headers: authorization(key), redirect: "error", signal };
+  const response = await fetch(addressOf(url, "models"), options);
+  const body = (await response.json().catch(() => null)) as { data?: unknown } | null;
+  if (!response.ok || !Array.isArray(body?.data)) return undefined;
+  return body.data.map((model: { id?: unknown } | null) => model?.id);
+}
+
+const addressOf = (url: string, path: string) => `${url.replace(/\/+$/, "")}/${path}`;
+
+const authorization = (key?: string): Record<string, string> =>
+  key?.trim() ? { Authorization: `Bearer ${key.trim()}` } : {};
 
 /** A message the way the API writes it. */
 function toWire(message: Message) {

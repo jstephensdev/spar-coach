@@ -60,6 +60,16 @@ const SCREENS: [title: string, text: string, open: (page: Page) => Promise<unkno
       await coachFirst(page);
     },
   ],
+  [
+    "Your games · Spar Coach",
+    "The game you choose will be sent to api.model.test.",
+    async (page) => {
+      const problem = "It can't be reached. Check that LM Studio, or whatever runs it, is on.";
+      const json = { name: "google/gemma-4-e4b", sentTo: "api.model.test", problem };
+      await page.route("**/api/coach", (route) => route.fulfill({ json }));
+      await loadGames(page);
+    },
+  ],
   ["Your biggest mistakes · Spar Coach", "The AI coach isn't connected yet.", openMistakes],
   [
     "Your biggest mistakes · Spar Coach",
