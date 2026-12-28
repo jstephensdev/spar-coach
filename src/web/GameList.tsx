@@ -1,5 +1,5 @@
 // Adapted from Spar's src/replay/PastGames.tsx.
-import { useRef } from "react";
+import { useRef, type ReactNode } from "react";
 import type { FinishedGame } from "../core/backup";
 import { DIFFICULTIES } from "../core/words";
 import type { SavedReview } from "../server/reviews";
@@ -34,11 +34,13 @@ type GameListProps = {
   filters: Filters;
   onFilter: (filters: Filters) => void;
   onChoose: (game: FinishedGame) => void;
+  /** Goes under the title. */
+  children?: ReactNode;
 };
 
 /** The games, in the order given, under a heading for each month. */
 export function GameList(props: GameListProps) {
-  const { fileName, games, reviews, filters, onFilter, onChoose } = props;
+  const { fileName, games, reviews, filters, onFilter, onChoose, children } = props;
   const firstFilter = useRef<HTMLSelectElement>(null);
   const shown = games.filter((game) =>
     FILTER_NAMES.every((name) => !filters[name] || FILTERS[name].of(game) === filters[name]),
@@ -53,6 +55,7 @@ export function GameList(props: GameListProps) {
   return (
     <section className="card games">
       <h2>Which game do you want to look at?</h2>
+      {children}
       <div className="filters">
         {FILTER_NAMES.map((name, index) => (
           <label key={name}>

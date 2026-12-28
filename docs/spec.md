@@ -81,7 +81,7 @@ What the coach does, as numbered acceptance criteria: behavior a person or a tes
 ## Web page
 
 - **PAGE-01** The player loads a backup by choosing a file or dropping it on the page.
-- **PAGE-02** If a model is set, the page says which, and whether it can be reached. If it can't, the page says what to do, and the player can still see the mistakes Stockfish finds.
+- **PAGE-02** If a model is set, the page says which, and whether it can be used now, each time the games are shown. That takes its service being reachable and listing the model. If something is wrong, the page says what to do, and the player can still see the mistakes Stockfish finds.
 - **PAGE-03** Each finished game shows its result, how it ended, date, difficulty, both ratings, the player's color and number of moves. Games can be filtered by result, difficulty and color.
 - **PAGE-04** Coaching starts from a button on the game, or from "Review again" (`SAVE-04`). There's no box for typing a question.
 - **PAGE-05** While it works, the page says so, until the mistakes and any explanations are ready.
@@ -92,7 +92,7 @@ What the coach does, as numbered acceptance criteria: behavior a person or a tes
 - **PAGE-10** When a run ends without an answer, the page says why, and offers to try again or choose another game.
 - **PAGE-11** If the model fails, runs out of time or gives nothing that passes the checks, the page still shows the mistakes Stockfish found beside the board, in the order they were played, each with the move played, the better move and both scores. It says that the explanations are missing.
 - **PAGE-12** The reason given is one of: "The AI model stopped before it finished.", "The AI model ran out of time." or "The AI model's answer didn't match Stockfish's results."
-- **PAGE-13** With no model connected, a chosen game still shows the mistakes Stockfish found, as in `PAGE-11`, with the message: "The AI coach isn't connected yet. These are the mistakes Stockfish found, with a better move for each." The reasons in `PAGE-12` aren't shown, as no model was asked.
+- **PAGE-13** With no model set, a chosen game still shows the mistakes Stockfish found, as in `PAGE-11`, with the message: "The AI coach isn't connected yet. These are the mistakes Stockfish found, with a better move for each." The reasons in `PAGE-12` aren't shown, as no model was asked. If a model has been set since, a saved review without explanations says how to get them instead.
 - **PAGE-14** Every screen links to a credits page, which opens in a new tab so the loaded games aren't lost. It has links to the source of the coach, Spar and the Stockfish.js version used, and the licenses of the software the coach includes.
 
 ## Accessibility and layout
@@ -120,7 +120,7 @@ What the coach does, as numbered acceptance criteria: behavior a person or a tes
 - **PRIVATE-01** During a run, the coach connects only to the model in the settings, which is on the same computer by default.
 - **PRIVATE-02** The web page can't be opened from another computer.
 - **PRIVATE-03** Games, saved reviews, notes and logs stay in places git ignores, and tests use made-up games.
-- **PRIVATE-04** If the model isn't on the same computer, the page says before coaching starts: "The game you choose will be sent to [service]. Nothing else in your backup is sent."
+- **PRIVATE-04** If the model isn't on the same computer, the page says before a game can be chosen: "The game you choose will be sent to [service]. Nothing else in your backup is sent."
 - **PRIVATE-05** Requests from other websites open in the same browser are refused. Only the coach's own page can use the server.
 
 ## Out of scope

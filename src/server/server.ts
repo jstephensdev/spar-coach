@@ -4,22 +4,24 @@ import { extname, join, relative } from "node:path";
 import { coachGame } from "../core/agent";
 import { BackupError, MAX_BACKUP_BYTES, readBackup, type FinishedGame } from "../core/backup";
 import { findMistakes, inOrder } from "../core/mistakeFinder";
-import type { Model } from "../core/model";
 import { createResults } from "../core/results";
 import type { Stockfish } from "../core/stockfish";
+import type { Connection } from "./connection";
 import { createReviews, type SavedReview } from "./reviews";
 
 const NOT_LOADED = "That game isn't loaded any more. Load your backup again.";
 const STOCKFISH_FAILED = "Stockfish stopped working before it finished looking at your game.";
 
-/** The AI model that explains the mistakes, and its name to show. */
-export type Coach = { name: string; model: Model };
+/** What the page is told about the AI model, which is nothing if none is set. Never the key. */
+export type CoachStatus = { name?: string; sentTo?: string; problem?: string };
 
 /**
  * Gives the browser the page, and connects it to the core library. The last backup
  * loaded is kept in memory only. Reviews are saved in `reviewFolder`.
  *
  * - `GET` gives the page's files, from `pageFolder`.
+ * - `POST /api/coach` gives a `CoachStatus`, after checking that the model can be reached. It's
+ *   a POST so that other websites can be told apart and refused (PRIVATE-05).
  * - `POST /api/backup`, with the file as the body, gives `{ games, reviews }`: the games
  *   newest first, and any saved reviews of them.
  * - `POST /api/games/<id>/review` finds the game's mistakes, has them explained if there's a
@@ -31,11 +33,18 @@ export function createServer(
   startStockfish: () => Stockfish,
   pageFolder: string,
   reviewFolder: string,
-  coach?: Coach,
+  { coach, problem }: Connection = {},
 ): http.Server {
   const page = readPage(pageFolder);
   const reviews = createReviews(reviewFolder);
   let games: FinishedGame[] = [];
+
+  async function describeCoach(response: http.ServerResponse) {
+    const status: CoachStatus = coach
+      ? { name: coach.name, sentTo: coach.sentTo, problem: await coach.findProblem() }
+      : { problem };
+    send(response, 200, status);
+  }
 
   async function loadBackup(request: http.IncomingMessage, response: http.ServerResponse) {
     try {
@@ -93,6 +102,7 @@ export function createServer(
       if (file) return response.writeHead(200, { "Content-Type": file.type }).end(file.content);
     }
     const route = `${request.method} ${request.url}`;
+    if (route === "POST /api/coach") return describeCoach(response);
     if (route === "POST /api/backup") return loadBackup(request, response);
     const id = route.match(/^POST \/api\/games\/([^/]+)\/review$/)?.[1];
     if (id) return review(id, response);

@@ -10,6 +10,7 @@ import { startEngine } from "../../../src/core/engineProcess";
 import type { Model, Reply } from "../../../src/core/model";
 import { createStockfish, type Stockfish } from "../../../src/core/stockfish";
 import { createStockfishPool } from "../../../src/core/stockfishPool";
+import type { Connection } from "../../../src/server/connection";
 import type { SavedReview } from "../../../src/server/reviews";
 import { createServer } from "../../../src/server/server";
 
@@ -81,13 +82,18 @@ let folders = 0;
 const newFolder = () => join(folder, `reviews-${++folders}`);
 
 /** Starts the server on a free port, and gives its address. */
+const COACH = {
+  name: "some/model",
+  findProblem: async (): Promise<string | undefined> => undefined,
+};
+
 async function start(
   startStockfish: () => Stockfish = () => fakeStockfish().stockfish,
   reviews = newFolder(),
   model?: Model,
+  connection: Connection = model ? { coach: { ...COACH, model } } : {},
 ) {
-  const coach = model && { name: "some/model", model };
-  const server = createServer(startStockfish, PAGE, reviews, coach);
+  const server = createServer(startStockfish, PAGE, reviews, connection);
   server.listen(0, "127.0.0.1");
   await once(server, "listening");
   closers.push(() => {
@@ -450,6 +456,45 @@ test("SAVE-05: closing the page stops the model and Stockfish, and saves nothing
   expect(quit).toHaveBeenCalled();
   expect(await savedFor(address, GAME)).toEqual([]);
 });
+
+test("PAGE-02, MODEL-03, PRIVATE-04: the page is told about the model, checked each time", async () => {
+  const findProblem = vi.fn(COACH.findProblem).mockResolvedValueOnce("It can't be reached.");
+  const coach = { ...COACH, model: EXPLAINS, sentTo: "api.model.test", findProblem };
+  const address = await start(undefined, undefined, undefined, { coach });
+  const ask = async () => (await post(`${address}/api/coach`)).json();
+
+  const about = { name: "some/model", sentTo: "api.model.test" };
+  expect(await ask()).toEqual({ ...about, problem: "It can't be reached." });
+  expect(await ask()).toEqual(about);
+});
+
+test("PRIVATE-05: another website can't have the model checked", async () => {
+  const findProblem = vi.fn(COACH.findProblem);
+  const coach = { ...COACH, model: EXPLAINS, findProblem };
+  const address = await start(undefined, undefined, undefined, { coach });
+
+  // As an image or a link would ask. Browsers don't name the website that a GET is from.
+  const got = await fetch(`${address}/api/coach`);
+  const posted = await fetch(`${address}/api/coach`, {
+    method: "POST",
+    headers: { Origin: "https://website.test" },
+  });
+
+  expect([got.status, posted.status]).toEqual([404, 403]);
+  expect(findProblem).not.toHaveBeenCalled();
+});
+
+test.each([
+  ["no model is set", {}],
+  ["a setting is missing", { problem: "MODEL_NAME is missing from .env." }],
+])("MODEL-01: if %s, the page is told, and games can still be reviewed", async (_, connection) => {
+  const address = await start(twoMistakes, undefined, undefined, connection);
+  await load(address, GAME);
+
+  expect(await (await post(`${address}/api/coach`)).json()).toEqual(connection);
+  expect((await reviewed(address)).review.mistakes).toHaveLength(2);
+});
+
 /** A made-up review of `GAME`, as it's saved. */
 const LINE = { score: { centipawns: 0 }, moves: ["Rh3"] };
 const MISTAKE = {

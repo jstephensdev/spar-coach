@@ -45,6 +45,7 @@ The reasons are in [Key decisions](#key-decisions).
 | Input | The JSON backup, not the PGN download | It also has ratings, difficulty, and the player's color and exact time left |
 | AI model | Always named in the settings. The example settings use `google/gemma-4-e4b`, run locally in LM Studio | Games stay on the computer, there's no API key or cost per question, and it's trained to use tools. Another model can be used without changing code |
 | Model connection | An OpenAI-style API, over HTTP. The settings are its address and name, and a key if the service needs one. They're kept in `.env`, copied from `.env.example`. Without them the coach still starts, and shows Stockfish's mistakes without explanations | Needs only an HTTP client, and LM Studio and many hosted models offer it. Swapping the model means changing the settings and restarting, and it's always clear which one is used. Anyone can try the coach before setting up a model |
+| Checking the model | Each time the games are shown, the server asks the model's service for its list of models, and waits up to 3 seconds. Coaching can still start if that fails | It's quick and doesn't make the model write anything. A wrong address, key or name is found before a game is chosen |
 | Finding mistakes | Code finds the five biggest mistakes before the agent starts | Stockfish finds them in seconds, so the model can spend its time on explaining them |
 | Analysis speed | Four copies of Stockfish share the work: a quick pass over the whole game at depth 14, then a closer look at the five biggest mistakes at depth 16. One that turns out not to be a mistake is replaced by the next biggest. It takes at most 10 seconds | In timings on three made-up 40-move games, both passes together took about 2.5 to 3.5 seconds. The quick pass chose 14 of the 15 mistakes that a depth 18 search chose |
 | Chess facts | Moves, scores and lines of play come from Stockfish, never from the model alone | Models can sound sure and be wrong about chess |
@@ -63,7 +64,7 @@ The reasons are in [Key decisions](#key-decisions).
 | Board | Spar's, with input turned off | It already shows a position without accepting moves. It needs marks for the move played and the better move |
 | Stockfish build | The `stockfish` package Spar uses, run by Node as a separate process | Spar's calibration scripts already run it this way, and there's nothing extra to install |
 | Stockfish client | Spar's, changed to keep the line of play behind each score, report the number of moves to a forced mate, and score one chosen move | Spar's keeps only the first move of each line and turns a forced mate into a high score, which isn't enough for coaching |
-| Running it | The coach in Docker, reachable only from the same computer. LM Studio runs outside Docker | A repeatable setup that matches Spar, with nothing exposed to the network |
+| Running it | The coach in Docker, on Linux, Mac or Windows, reachable only from the same computer. LM Studio runs outside Docker | A repeatable setup that matches Spar, with nothing exposed to the network |
 | License | GPL-3.0 | Matches Spar, whose code is reused, and allows Stockfish to be included |
 
 ## Architecture
@@ -132,7 +133,7 @@ Each question gets at most **2 model turns**, **4 analyzed positions** and **1 m
 
 When the turns or positions run out, the model gets one last call, when it can't use tools, to answer from what it has. The tools are still listed in the request but marked as not to be used, as removing them could make the model read the whole conversation again. With one chance to fix its answer, that's four responses at most.
 
-The coach should feel quick, so the aim is for **each response to take under 10 seconds**. The limits are low for that reason: the model can test fewer ideas, but it already starts with Stockfish's best moves for each mistake. If responses take longer than that, the design needs to change. The 1 minute is a hard stop, not the expected wait.
+The coach should feel quick, so the aim is for **each response to take under 10 seconds**. The limits are low for that reason: the model can test fewer ideas, but it already starts with Stockfish's best moves for each mistake. If responses take longer than that, the design needs to change. The 1 minute is a hard stop, not the expected wait. The coach logs how long each response took, and nothing else about it. `docker compose logs coach` shows the times.
 
 If the model stops or runs out of time while fixing its answer, any explanations that had already passed are kept. If there are none, the player still sees the mistakes and better moves Stockfish found, and is told that the explanations are missing.
 
@@ -210,4 +211,4 @@ Behavior is in the [spec](docs/spec.md), as numbered criteria.
 
 - That tool calls work from start to finish through LM Studio, and that the model stops using them when told to
 - How long each of the model's responses takes, whether that's under 10 seconds, and whether the limits fit. Finding the mistakes should take a few seconds, so nearly all of the time is the model's
-- Whether the coach in Docker can reach LM Studio without opening it to the network
+- Whether the coach in Docker can reach LM Studio without opening it to the network, on Linux, Mac and Windows
