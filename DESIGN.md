@@ -86,7 +86,7 @@ Spar backup ──> web page ──> server ──> mistake finder ──> agent
 | Tool | Input | Output |
 |---|---|---|
 | `get_game` | None. It's always the chosen game | Moves, the player's clock times, color, result, difficulty and both ratings |
-| `analyze_position` | A move number in the game, and any moves to try from there, such as move 15 and `Bg5`. Code sets up the position | An ID, and Stockfish's best three moves at depth 16, each with a score and the moves that follow. Also a plain description of the position, worked out by code: where the pieces are, what has been captured, and what is attacked and undefended |
+| `analyze_position` | A move number in the game, and any moves to try from there, such as move 15 and `Bg5`. Code sets up the position | An ID, and Stockfish's best three moves at depth 16, each with a score and the moves that follow. Also a plain description of the position, worked out by code: where the pieces are, what has been captured, and what is attacked and undefended. If the moves end the game, it says how instead, and this doesn't count toward the 12 positions |
 
 Results are kept short, so each turn is quicker and uses less memory.
 

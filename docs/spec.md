@@ -22,7 +22,7 @@ What the coach does, as numbered acceptance criteria: behavior a person or a tes
 
 ## Chess facts
 
-- **FACT-01** Every position given to the model has Stockfish's best three moves at depth 16, unless cut short (`FIND-09`), or all of them if there are fewer, each with a score and the line of play that follows it.
+- **FACT-01** Every position given to the model has Stockfish's best three moves at depth 16, unless cut short (`FIND-09`), or all of them if there are fewer, each with a score and the line of play that follows it. The model is shown up to seven of the moves that follow.
 - **FACT-02** A forced mate is given as the number of moves to mate and for which side, never as a score in pawns.
 - **FACT-03** Every result is saved for the run with its own ID, such as `A3`, including one for each mistake on the mistake finder's list.
 - **FACT-04** The move the player made also has a score from Stockfish, even when it isn't one of the best three, and the line that follows it, starting with the opponent's best reply.

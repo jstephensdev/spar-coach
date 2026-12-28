@@ -27,7 +27,7 @@ const SMALLEST_LOSS = 50;
 const MOST_WORTH = 1000;
 
 const QUICK_DEPTH = 14;
-const CLOSE_DEPTH = 16;
+export const CLOSE_DEPTH = 16;
 /**
  * Both passes together have to take under 10 seconds (FIND-09). The last second
  * is for a search that gets stuck, and trying it again.
@@ -159,7 +159,7 @@ const play = (chess: Chess, uci: string) =>
   chess.move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] });
 
 /** The line with "g1f3" written as "Nf3". The position is left as it was. */
-function toReadable(chess: Chess, { score, moves }: Line): Line {
+export function toReadable(chess: Chess, { score, moves }: Line): Line {
   const readable = moves.map((uci) => play(chess, uci).san);
   moves.forEach(() => chess.undo());
   return { score, moves: readable };
