@@ -57,6 +57,7 @@ The reasons are in [Key decisions](#key-decisions).
 | Outside data | Backups, tool calls and the model's answers are checked when they arrive | TypeScript's types aren't enforced while the program runs |
 | Chess rules | `chess.js` | Spar uses it too, so both apps agree on what's legal |
 | Server | A small Node server | Connects the page to the core library, and runs Stockfish |
+| Requests | The server answers only its own page: the address asked for must be `localhost` or `127.0.0.1`, and the page that sent the request must be the coach's | Any website open in the same browser can reach a server on this computer. Without this, one could read saved reviews or make the coach use the model |
 | Web page | React | Spar's components can be reused |
 | Board | Spar's, with input turned off | It already shows a position without accepting moves. It needs marks for the move played and the better move |
 | Stockfish build | The `stockfish` package Spar uses, run by Node as a separate process | Spar's calibration scripts already run it this way, and there's nothing extra to install |
@@ -185,13 +186,19 @@ mockups/           kept locally, ignored by git
 
 ## Build order
 
-One version, built in this order:
+One version, built in this order. Everything the agent needs around it comes first, so it's added to an app that already works. Until then, the page shows the mistakes Stockfish found, without explanations.
 
 | # | Step | Done when |
 |---|---|---|
-| 1 | Core library, server and a basic page | A backup can be loaded, a real game chosen and its checked answer read as text |
-| 2 | The full page | The answer is shown beside the board and moves, and the page meets the rest of the [spec](docs/spec.md) |
-| 3 | Read the coaching on real games | The answers hold up against [the questions above](#judging-the-coaching) |
+| 1 | Server | A backup can be loaded, a game chosen and its mistakes returned, and requests from other websites are refused |
+| 2 | Basic page | The coach runs in Docker, and a real game's mistakes can be read as text |
+| 3 | Board and moves | Each mistake is shown on the board, and the player can step through the game |
+| 4 | The rest of the page | Filters, drag and drop, accessibility checks and browser tests are done |
+| 5 | Answer checks | Code decides whether each key moment in an answer passes |
+| 6 | Agent | The model picks the key mistakes and explains them, with progress and Cancel, tested with prepared replies |
+| 7 | Model connection | A real game is coached through LM Studio |
+| 8 | Saved reviews | A review can be reopened without running it again |
+| 9 | Read the coaching on real games | The answers hold up against [the questions above](#judging-the-coaching) |
 
 Behavior is in the [spec](docs/spec.md), as numbered criteria.
 
