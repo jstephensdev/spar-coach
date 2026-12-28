@@ -1,4 +1,6 @@
+import { readdirSync, readFileSync } from "node:fs";
 import * as http from "node:http";
+import { extname, join, relative } from "node:path";
 import { BackupError, MAX_BACKUP_BYTES, readBackup, type FinishedGame } from "../core/backup";
 import { findMistakes } from "../core/mistakeFinder";
 import { createResults } from "../core/results";
@@ -8,14 +10,16 @@ const NOT_LOADED = "That game isn't loaded any more. Load your backup again.";
 const STOCKFISH_FAILED = "Stockfish stopped working before it finished looking at your game.";
 
 /**
- * Connects the page to the core library. The last backup loaded is kept in memory only.
+ * Gives the browser the page, and connects it to the core library. The last backup loaded is kept in memory only.
  *
+ * - `GET` gives the page's files, from `pageFolder`.
  * - `POST /api/backup`, with the file as the body, gives `{ games }`, newest first.
  * - `POST /api/games/<id>/mistakes` gives `{ mistakes }`, in the order they were played.
  *
  * Anything that goes wrong gives `{ error }`, in words for the player.
  */
-export function createServer(startStockfish: () => Stockfish): http.Server {
+export function createServer(startStockfish: () => Stockfish, pageFolder: string): http.Server {
+  const page = readPage(pageFolder);
   let games: FinishedGame[] = [];
 
   async function loadBackup(request: http.IncomingMessage, response: http.ServerResponse) {
@@ -47,6 +51,10 @@ export function createServer(startStockfish: () => Stockfish): http.Server {
 
   async function answer(request: http.IncomingMessage, response: http.ServerResponse) {
     if (!isFromThisApp(request)) return send(response, 403, { error: "Not allowed." });
+    if (request.method === "GET" || request.method === "HEAD") {
+      const file = page.get(request.url ?? "");
+      if (file) return response.writeHead(200, { "Content-Type": file.type }).end(file.content);
+    }
     const route = `${request.method} ${request.url}`;
     if (route === "POST /api/backup") return loadBackup(request, response);
     const id = route.match(/^POST \/api\/games\/([^/]+)\/mistakes$/)?.[1];
@@ -61,6 +69,30 @@ export function createServer(startStockfish: () => Stockfish): http.Server {
       send(response, 500, { error: "Something went wrong in the coach. Try again." });
     });
   });
+}
+
+const TYPES: Record<string, string> = {
+  ".html": "text/html; charset=utf-8",
+  ".js": "text/javascript; charset=utf-8",
+  ".css": "text/css; charset=utf-8",
+  ".svg": "image/svg+xml",
+};
+
+/**
+ * The page's files, by their address. They're all read at the start, so an address can only
+ * ever match one of them, and never another file on the computer.
+ */
+function readPage(folder: string) {
+  const files = readdirSync(folder, { recursive: true, withFileTypes: true })
+    .filter((entry) => entry.isFile())
+    .map(({ parentPath, name }) => join(parentPath, name));
+  return new Map(
+    files.map((file) => {
+      const address = `/${relative(folder, file)}`;
+      const type = TYPES[extname(file)] ?? "application/octet-stream";
+      return [address === "/index.html" ? "/" : address, { type, content: readFileSync(file) }];
+    }),
+  );
 }
 
 /**

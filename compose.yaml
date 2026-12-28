@@ -3,8 +3,10 @@ services:
     build:
       context: .
       target: prod
-    # The model's settings. Copy .env.example to .env first (MODEL-01).
-    env_file: .env
+    # The model's settings. The coach also works without them (MODEL-01).
+    env_file:
+      - path: .env
+        required: false
     init: true
     # Only this computer can open the page (PRIVATE-02).
     ports:

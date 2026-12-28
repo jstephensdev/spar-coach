@@ -43,7 +43,7 @@ What the coach does, as numbered acceptance criteria: behavior a person or a tes
 
 ## Model
 
-- **MODEL-01** The model's address and name are required settings, and its key is optional. If a required one is missing, the coach doesn't start, and says which. The example settings use `google/gemma-4-e4b` in LM Studio on the same computer.
+- **MODEL-01** Connecting a model takes two settings, its address and name, and its key is optional. Without them the coach still starts, and `PAGE-13` applies. If only one is set, the page says which is missing. The example settings use `google/gemma-4-e4b` in LM Studio on the same computer.
 - **MODEL-02** Changing the model needs no change to the code.
 - **MODEL-03** The key is never logged, shown or sent to the page.
 
@@ -81,7 +81,7 @@ What the coach does, as numbered acceptance criteria: behavior a person or a tes
 ## Web page
 
 - **PAGE-01** The player loads a backup by choosing a file or dropping it on the page.
-- **PAGE-02** The page says which model is set, and whether it can be reached. If not, it says what to do, and coaching can't be started.
+- **PAGE-02** If a model is set, the page says which, and whether it can be reached. If it can't, the page says what to do, and the player can still see the mistakes Stockfish finds.
 - **PAGE-03** Each finished game shows its result, how it ended, date, difficulty, both ratings, the player's color and number of moves. Games can be filtered by result, difficulty and color.
 - **PAGE-04** Coaching starts from a button on the game, or from "Review again" (`SAVE-04`). There's no box for typing a question.
 - **PAGE-05** While it works, the page shows the current step and the time so far, and offers Cancel. Cancel stops the model and Stockfish, and returns to the games.
@@ -92,6 +92,7 @@ What the coach does, as numbered acceptance criteria: behavior a person or a tes
 - **PAGE-10** When a run ends without an answer, the page says why, and offers to try again or choose another game.
 - **PAGE-11** If the model fails, runs out of time or gives nothing that passes the checks, the page still shows the mistakes Stockfish found beside the board, in the order they were played, each with the move played, the better move and both scores. It says that the explanations are missing.
 - **PAGE-12** The reason given is one of: "The AI model stopped before it finished.", "The AI model ran out of time." or "The AI model's answer didn't match Stockfish's results."
+- **PAGE-13** With no model connected, a chosen game still shows the mistakes Stockfish found, as in `PAGE-11`, with the message: "The AI coach isn't connected yet. These are the mistakes Stockfish found, with a better move for each." The reasons in `PAGE-12` aren't shown, as no model was asked.
 
 ## Accessibility and layout
 

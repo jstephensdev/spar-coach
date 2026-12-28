@@ -1,10 +1,11 @@
 import { Chess, type Color } from "chess.js";
-import { outcomeOf, type FinishedGame, type Mode, type Outcome } from "./backup";
+import { outcomeOf, type FinishedGame } from "./backup";
 import { describePosition } from "./describePosition";
 import { CLOSE_DEPTH, toReadable } from "./mistakeFinder";
 import type { Tool, ToolCall } from "./model";
 import type { Results } from "./results";
-import type { Line, Score, Stockfish } from "./stockfish";
+import type { Line, Stockfish } from "./stockfish";
+import { describeOutcome, describeScore, describeTime, DIFFICULTIES } from "./words";
 
 export type ToolResult = {
   /** What the model is told. A mistake in the call is told to it too (AGENT-03). */
@@ -153,21 +154,6 @@ function describeLine({ score, moves }: Line, player: Color): string {
   return `${move} (${describeScore(score, player)})${then}`;
 }
 
-/** In pawns, or as a forced mate, which is never a number of pawns (FACT-02). */
-function describeScore(score: Score, player: Color): string {
-  if ("mateIn" in score) {
-    return `${score.winner === player ? "you mate" : "the bot mates"} in ${score.mateIn}`;
-  }
-  return `${score.centipawns > 0 ? "+" : ""}${(score.centipawns / 100).toFixed(2)}`;
-}
-
-/** The names Spar gives them. */
-const DIFFICULTIES: Record<Mode, string> = {
-  warmup: "Warm-up",
-  spar: "Spar",
-  challenge: "Challenge",
-};
-
 function describeGame(game: FinishedGame): string {
   const { moves, playerColor: player, outcome, mode, playerRating, botRating } = game;
   const written = moves.map(({ san, timeLeftMs }) =>
@@ -182,30 +168,4 @@ function describeGame(game: FinishedGame): string {
     "The moves, with your time left before each of yours:",
     ...rows,
   ].join("\n");
-}
-
-const ENDINGS: Record<Outcome["reason"], string> = {
-  checkmate: "by checkmate",
-  timeout: "on time",
-  resignation: "by resignation",
-  stalemate: "by stalemate",
-  threefold: "by repetition",
-  "fifty-move": "by the fifty-move rule",
-  "insufficient-material": "by insufficient material",
-};
-
-/** Such as "You lost on time." */
-function describeOutcome(outcome: Outcome, player: Color): string {
-  const result = outcome.kind === "draw" ? "drew" : outcome.winner === player ? "won" : "lost";
-  return `You ${result} ${ENDINGS[outcome.reason]}.`;
-}
-
-/** Such as "9:55", or "1:00:05" with hours. */
-function describeTime(ms: number): string {
-  const seconds = Math.floor(ms / 1000);
-  const hours = Math.floor(seconds / 3600);
-  const minutes = Math.floor(seconds / 60) % 60;
-  const twoDigits = (value: number) => String(value).padStart(2, "0");
-  const end = twoDigits(seconds % 60);
-  return hours ? `${hours}:${twoDigits(minutes)}:${end}` : `${minutes}:${end}`;
 }

@@ -2,9 +2,25 @@
 
 A chess coach for games played in [Spar](https://github.com/jstephensdev/spar). It reads a Spar backup, looks at one finished game, and explains the two or three mistakes that mattered most: what went wrong, what was better, and how to improve.
 
-> **Status:** in progress. Most of the core library is built, but there's nothing to run yet. See the [build order](DESIGN.md#build-order).
+> **Status:** in progress. You can load a backup, choose a game, and see the biggest mistakes Stockfish finds with a better move for each. The AI coach that explains them isn't built yet. See the [build order](DESIGN.md#build-order).
 
-## How it will work
+## Run it now
+
+You need [Docker](https://www.docker.com/). From this folder:
+
+```bash
+docker compose up -d --build coach
+```
+
+Then open http://localhost:8090 and choose a backup, which you can save in Spar's Settings. Only your computer can open the page, and your games stay on it.
+
+To stop it:
+
+```bash
+docker compose down
+```
+
+## How it will work when it's finished
 
 1. Save a backup in Spar's Settings.
 2. Open the coach on your computer and load the backup.
@@ -16,10 +32,10 @@ By default everything runs on your computer, including the AI model, so your gam
 
 Spar doesn't depend on the coach, and still works offline without it.
 
-## What it will need
+## What the finished coach will need
 
 - [Docker](https://www.docker.com/)
-- [LM Studio](https://lmstudio.ai/), with the `google/gemma-4-e4b` model downloaded (about 6.4 GB for the 4-bit MLX version), or another model with an OpenAI-style API
+- For the explanations, [LM Studio](https://lmstudio.ai/) with the `google/gemma-4-e4b` model downloaded (about 6.4 GB for the 4-bit MLX version), or another model with an OpenAI-style API. Without one, the coach still shows the mistakes Stockfish finds
 
 ## Design
 

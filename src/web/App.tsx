@@ -1,0 +1,210 @@
+import { useState, type ReactNode } from "react";
+import type { FinishedGame } from "../core/backup";
+import type { Mistake } from "../core/mistakeFinder";
+import { describeOutcome } from "../core/words";
+import { GameList } from "./GameList";
+import { summarize } from "./gameWords";
+import { MistakeList } from "./MistakeList";
+import { Robot } from "./Robot";
+import { findMistakes, loadBackup } from "./server";
+
+/** The last backup that was loaded. */
+type Loaded = { fileName: string; games: FinishedGame[] };
+
+/** What the page is showing. */
+type View =
+  | { at: "start" }
+  | { at: "loading" }
+  | { at: "refused"; why: string }
+  | { at: "games" }
+  | { at: "running"; game: FinishedGame }
+  | { at: "mistakes"; game: FinishedGame; mistakes: Mistake[] }
+  | { at: "failed"; game: FinishedGame; why: string };
+
+export function App() {
+  const [loaded, setLoaded] = useState<Loaded>();
+  const [view, setView] = useState<View>({ at: "start" });
+
+  async function load(file: File) {
+    setView({ at: "loading" });
+    try {
+      setLoaded({ fileName: file.name, games: await loadBackup(file) });
+      setView({ at: "games" });
+    } catch (error) {
+      setView({ at: "refused", why: (error as Error).message });
+    }
+  }
+
+  async function run(game: FinishedGame) {
+    setView({ at: "running", game });
+    try {
+      setView({ at: "mistakes", game, mistakes: await findMistakes(game) });
+    } catch (error) {
+      setView({ at: "failed", game, why: (error as Error).message });
+    }
+  }
+
+  const showGames = () => setView({ at: "games" });
+  // Not while it's working, as there's no way to stop that yet.
+  const isWorking = view.at === "loading" || view.at === "running";
+  const hasMenu = !isWorking && loaded && loaded.games.length > 0;
+
+  return (
+    <>
+      <header>
+        <img src="/icon.svg" alt="" />
+        <h1>Spar Coach</h1>
+        {"game" in view && <p>{summarize(view.game)}</p>}
+        {hasMenu && (
+          <nav aria-label="Main">
+            <button
+              className="link"
+              aria-current={view.at === "games" ? "page" : undefined}
+              onClick={showGames}
+            >
+              Your games
+            </button>
+            <FilePicker className="link" text="Load a different backup" onChoose={load} />
+          </nav>
+        )}
+      </header>
+      <main>
+        {/* Always here, so that a screen reader notices when it changes. */}
+        <div role="status">
+          {view.at === "loading" && <Progress title="Loading your backup" />}
+          {view.at === "running" && (
+            <Progress title="Looking through your game" step="Finding your biggest mistakes">
+              This takes up to 10 seconds.
+            </Progress>
+          )}
+        </div>
+        {view.at === "start" && <Start onChoose={load} />}
+        {view.at === "refused" && (
+          <Problem
+            why={view.why}
+            advice="Nothing was loaded. In Spar, open Settings, save a backup, then choose that file here. The PGN download won't work."
+          >
+            <FilePicker className="primary" text="Choose another file" onChoose={load} />
+          </Problem>
+        )}
+        {view.at === "games" &&
+          loaded &&
+          (loaded.games.length ? (
+            <GameList {...loaded} onChoose={run} />
+          ) : (
+            <Message title="No finished games in this backup">
+              <p>
+                The coach looks at finished games only. Finish a game in Spar, save a new backup,
+                then load it here.
+              </p>
+              <FilePicker className="primary" text="Load a different backup" onChoose={load} />
+            </Message>
+          ))}
+        {view.at === "mistakes" &&
+          (view.mistakes.length ? (
+            <MistakeList mistakes={view.mistakes} player={view.game.playerColor} />
+          ) : (
+            <Message title="Stockfish found no mistakes in this game">
+              <p>{describeOutcome(view.game.outcome, view.game.playerColor)}</p>
+              <button className="primary" onClick={showGames}>
+                Choose another game
+              </button>
+            </Message>
+          ))}
+        {view.at === "failed" && (
+          <Problem why={view.why}>
+            <button className="primary" onClick={() => run(view.game)}>
+              Try again
+            </button>
+            <button onClick={showGames}>Choose another game</button>
+          </Problem>
+        )}
+      </main>
+    </>
+  );
+}
+
+function Start({ onChoose }: { onChoose: (file: File) => void }) {
+  return (
+    <>
+      <Message title="See where your game turned">
+        <p>
+          Load a backup from Spar and choose a finished game. Stockfish finds your biggest mistakes,
+          and shows you a better move for each.
+        </p>
+        <div className="drop">
+          <FilePicker className="primary" text="Choose a backup" onChoose={onChoose} />
+          <p className="soft">A file named like spar-backup-2026-12-20.json</p>
+        </div>
+        <p className="soft">No backup yet? In Spar, open Settings and save one.</p>
+      </Message>
+      <p className="promise">
+        <span aria-hidden="true">✓</span>
+        <span>
+          <strong>Your games stay on this computer.</strong> The coach only reads the backup and
+          never changes it.
+        </span>
+      </p>
+    </>
+  );
+}
+
+/** A button that asks for a file. */
+function FilePicker(props: { text: string; className?: string; onChoose: (file: File) => void }) {
+  const { text, className = "", onChoose } = props;
+  return (
+    <label className={`button ${className}`}>
+      {text}
+      <input
+        className="visually-hidden"
+        type="file"
+        accept=".json"
+        onChange={({ target }) => {
+          const file = target.files?.[0];
+          target.value = ""; // So that the same file can be chosen again.
+          if (file) onChoose(file);
+        }}
+      />
+    </label>
+  );
+}
+
+/** A card with the robot beside its title. */
+function Message({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <section className="card message">
+      <div className="title">
+        <Robot />
+        <h2>{title}</h2>
+      </div>
+      {children}
+    </section>
+  );
+}
+
+/** What went wrong. The first sentence is the title, and the rest, or else `advice`, is under it. */
+function Problem(props: { why: string; advice?: string; children: ReactNode }) {
+  const { why, advice, children } = props;
+  const [title = why, ...rest] = why.replace(/\.$/, "").split(". ");
+  const more = rest.length ? `${rest.join(". ")}.` : advice;
+  return (
+    <div role="alert">
+      <Message title={title}>
+        {more && <p>{more}</p>}
+        <div className="actions">{children}</div>
+      </Message>
+    </div>
+  );
+}
+
+function Progress(props: { title: string; step?: string; children?: ReactNode }) {
+  const { title, step, children } = props;
+  return (
+    <section className="card progress">
+      <Robot />
+      <h2>{title}</h2>
+      {children && <p>{children}</p>}
+      {step && <p className="step">{step}</p>}
+    </section>
+  );
+}

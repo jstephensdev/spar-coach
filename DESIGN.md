@@ -44,7 +44,7 @@ The reasons are in [Key decisions](#key-decisions).
 | Relationship to Spar | A separate app that reads Spar's backup files | Spar stays a browser-only app, with no server or AI model to set up |
 | Input | The JSON backup, not the PGN download | It also has ratings, difficulty, and the player's color and exact time left |
 | AI model | Always named in the settings. The example settings use `google/gemma-4-e4b`, run locally in LM Studio | Games stay on the computer, there's no API key or cost per question, and it's trained to use tools. Another model can be used without changing code |
-| Model connection | An OpenAI-style API, over HTTP. The address and model name are required settings, and the key is optional. They're kept in `.env`, copied from `.env.example`, and the coach doesn't start without them | Needs only an HTTP client, and LM Studio and many hosted models offer it. Swapping the model means changing the settings and restarting, and it's always clear which one is used |
+| Model connection | An OpenAI-style API, over HTTP. The settings are its address and name, and a key if the service needs one. They're kept in `.env`, copied from `.env.example`. Without them the coach still starts, and shows Stockfish's mistakes without explanations | Needs only an HTTP client, and LM Studio and many hosted models offer it. Swapping the model means changing the settings and restarting, and it's always clear which one is used. Anyone can try the coach before setting up a model |
 | Finding mistakes | Code finds the five biggest mistakes before the agent starts | Stockfish finds them in seconds, so the model can spend its time on explaining them |
 | Analysis speed | Four copies of Stockfish share the work: a quick pass over the whole game at depth 14, then a closer look at the five biggest mistakes at depth 16. One that turns out not to be a mistake is replaced by the next biggest. It takes at most 10 seconds | In timings on three made-up 40-move games, both passes together took about 2.5 to 3.5 seconds. The quick pass chose 14 of the 15 mistakes that a depth 18 search chose |
 | Chess facts | Moves, scores and lines of play come from Stockfish, never from the model alone | Models can sound sure and be wrong about chess |
@@ -53,7 +53,7 @@ The reasons are in [Key decisions](#key-decisions).
 | Saved reviews | Each review is saved as `private/reviews/<game ID>.json`, using the game's Spar ID. Git ignores `private/`, and Docker is given access to `private/reviews/` so reviews are kept when the coach restarts. "Review again" replaces it only if the new review succeeds | Files are kept when browser data is cleared, and work with any browser. Reviewing again takes time and can give a different explanation. The button is there for a weak explanation, or after changing the model |
 | Agent access | Reads the chosen game and asks Stockfish about positions. No file writes, shell or web access. The server saves the review, not the agent | A bad answer can't damage anything |
 | Language | TypeScript throughout: a core library, with the server and web page built on it | The same language as Spar, so its code can be reused, and the types are shared by every part. Speed isn't a concern, as Stockfish and the model do the heavy work |
-| Code from Spar | The backup reader, Stockfish client, board and move list are copied and adapted | They already work and are tested. Copying keeps the two apps separate, but a change to Spar's backup format has to be matched here |
+| Code from Spar | The backup reader, Stockfish client, game list, board, move list, robot and styles are copied and adapted | They already work and are tested. Copying keeps the two apps separate, but a change to Spar's backup format has to be matched here |
 | Outside data | Backups, tool calls and the model's answers are checked when they arrive | TypeScript's types aren't enforced while the program runs |
 | Chess rules | `chess.js` | Spar uses it too, so both apps agree on what's legal |
 | Server | A small Node server | Connects the page to the core library, and runs Stockfish |
@@ -186,7 +186,7 @@ mockups/           kept locally, ignored by git
 
 ## Build order
 
-One version, built in this order. Everything the agent needs around it comes first, so it's added to an app that already works. Until then, the page shows the mistakes Stockfish found, without explanations.
+One version, built in this order. Everything the agent needs around it comes first, so it's added to an app that already works. Until then, and whenever no model is connected, the page shows the mistakes Stockfish found, without explanations.
 
 | # | Step | Done when |
 |---|---|---|
@@ -196,7 +196,7 @@ One version, built in this order. Everything the agent needs around it comes fir
 | 4 | The rest of the page | Filters, drag and drop, accessibility checks and browser tests are done |
 | 5 | Answer checks | Code decides whether each key moment in an answer passes |
 | 6 | Agent | The model picks the key mistakes and explains them, with progress and Cancel, tested with prepared replies |
-| 7 | Model connection | A real game is coached through LM Studio |
+| 7 | Model connection | A real game is coached through LM Studio, and the coach still works with no model connected |
 | 8 | Saved reviews | A review can be reopened without running it again |
 | 9 | Read the coaching on real games | The answers hold up against [the questions above](#judging-the-coaching) |
 
