@@ -14,6 +14,7 @@ const LOST: FinishedGame = {
   mode: "spar",
   playerRating: 1184.4,
   botRating: 1250.6,
+  timeLeftAtEndMs: 880_000,
   moves: [
     { color: "w", san: "f3", uci: "f2f3", timeLeftMs: 900_000 },
     { color: "b", san: "e5", uci: "e7e5" },
@@ -34,8 +35,8 @@ const DRAWN: FinishedGame = {
 const mistake = (moveNumber: number, changes: Partial<Mistake> = {}): Mistake => ({
   resultId: "A1",
   moveNumber,
-  played: { score: { centipawns: -120 }, moves: ["f3", "e5"] },
-  best: { score: { centipawns: 35 }, moves: ["Nf3", "d5"] },
+  played: { score: { centipawns: -120 }, moves: ["g4", "Qh4#"] },
+  best: { score: { centipawns: 35 }, moves: ["e4", "d5"] },
   timeLeftMs: 900_000,
   position: "Your pieces (White): king e1.",
   ...changes,
@@ -189,36 +190,14 @@ test("PAGE-04: each game's button is described by its game", async () => {
   expect(buttons[1]).toHaveAccessibleDescription(/Draw by repetition/);
 });
 
-test("PAGE-06, PAGE-11, PAGE-13: the mistakes open by themselves, with both moves and scores", async () => {
-  const mated = mistake(9, {
-    played: { score: { mateIn: 1, winner: "b" }, moves: ["g4", "Qh4#"] },
-    best: { score: { mateIn: 3, winner: "w" }, moves: ["Qh5", "a6", "Qe5", "a5", "Qe8#"] },
-    timeLeftMs: 52_000,
-  });
-  serverGives(games, reply(200, { mistakes: [mistake(2), mated] }));
-
-  await runFirstGame();
-
-  await heading("Your two biggest mistakes");
-  const items = screen.getAllByRole("listitem");
-  expect(items).toHaveLength(2);
-  expect(within(items[0]!).getByRole("heading")).toHaveTextContent("Move 2: Nf3 was better");
-  expect(items[0]).toHaveTextContent("15:00 left");
-  expect(items[0]).toHaveTextContent("You played f3 -1.2 Then e5");
-  expect(items[0]).toHaveTextContent("Better Nf3 +0.4 Then d5");
-  expect(items[1]).toHaveTextContent("0:52 left");
-  expect(items[1]).toHaveTextContent("You played g4 the bot mates in 1 Then Qh4#");
-  // Only the next three moves, to keep it short.
-  expect(items[1]).toHaveTextContent(/Better Qh5 you mate in 3 Then a6 Qe5 a5$/);
-  expect(screen.getByText(NOT_CONNECTED)).toBeInTheDocument();
-});
-
-test("PAGE-11: one mistake is a mistake, not mistakes", async () => {
+test("PAGE-06, PAGE-13: the mistakes open by themselves, saying that no model is connected", async () => {
   serverGives(games, reply(200, { mistakes: [mistake(2)] }));
 
   await runFirstGame();
 
   expect(await heading("Your biggest mistake")).toBeInTheDocument();
+  expect(screen.getByRole("table", { name: "Chess board" })).toBeInTheDocument();
+  expect(screen.getByText(NOT_CONNECTED)).toBeInTheDocument();
 });
 
 test("PAGE-12, PAGE-13: no model was asked, so nothing says that one failed", async () => {

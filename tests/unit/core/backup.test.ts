@@ -54,6 +54,7 @@ test("BACKUP-01: a finished game is read with what the coach needs", () => {
       mode: "spar",
       playerRating: 1184.4,
       botRating: 1259,
+      timeLeftAtEndMs: 872_400,
       moves: [
         { color: "w", san: "e4", uci: "e2e4", timeLeftMs: FIFTEEN_MINUTES },
         { color: "b", san: "e5", uci: "e7e5" },

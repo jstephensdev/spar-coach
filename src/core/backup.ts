@@ -45,6 +45,8 @@ export type FinishedGame = {
   /** The player's rating when the game started. */
   playerRating: number;
   botRating: number;
+  /** The player's time when the game ended. */
+  timeLeftAtEndMs: number;
   moves: GameMove[];
 };
 
@@ -79,6 +81,8 @@ type GameRecord = {
   endedAt: number;
   playerColor: Color;
   timeControl: { initialMs: number };
+  /** The player's time when the game ended. */
+  clockLeftMs: number;
   /** The moves, the player's with the time left after them as `[%clk h:mm:ss]`. */
   pgn: string;
   outcome: Outcome;
@@ -97,6 +101,7 @@ function readGame(record: GameRecord): FinishedGame {
     mode,
     playerRating: playerRatingBefore,
     botRating,
+    timeLeftAtEndMs: record.clockLeftMs,
     moves: readMoves(record),
   };
 }
