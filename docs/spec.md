@@ -18,6 +18,7 @@ What the coach does, as numbered acceptance criteria: behavior a person or a tes
 - **BACKUP-03** A game with a move that can't be made counts as damage.
 - **BACKUP-04** The backup file is never changed, and nothing is written back to Spar.
 - **BACKUP-05** A backup with no finished games says so.
+- **BACKUP-06** A game also counts as damage if its outcome doesn't match its moves, it doesn't begin from the normal starting position, or its ID isn't in the format Spar creates.
 
 ## Chess facts
 
