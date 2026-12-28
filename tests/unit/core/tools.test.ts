@@ -20,6 +20,7 @@ function gameOf(text: string, playerColor: Color = "w", outcome = RESIGNED): Fin
     mode: "challenge",
     playerRating: 1204.6,
     botRating: 1310.2,
+    timeLeftAtEndMs: 0,
     moves: chess.history({ verbose: true }).map(({ color, san, lan }, ply) => ({
       color,
       san,

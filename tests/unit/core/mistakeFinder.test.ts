@@ -25,6 +25,7 @@ function gameOf(text: string, playerColor: Color = "w"): FinishedGame {
     mode: "spar",
     playerRating: 1200,
     botRating: 1200,
+    timeLeftAtEndMs: 0,
     moves: chess.history({ verbose: true }).map(({ color, san, lan }, ply) => ({
       color,
       san,

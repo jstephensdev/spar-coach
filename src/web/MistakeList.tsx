@@ -7,10 +7,22 @@ import { Robot } from "./Robot";
 /** How many of the moves that follow are shown. */
 const MOVES_SHOWN = 3;
 
+/** With less time than this, it's marked. */
+const LOW_TIME_MS = 60_000;
+
 const COUNTS = ["", "", "two ", "three ", "four ", "five "];
 
+type MistakeListProps = {
+  mistakes: Mistake[];
+  player: Color;
+  /** Which one shows its details. */
+  open: number;
+  /** Given the button too, to scroll to. */
+  onOpen: (index: number, button: Element) => void;
+};
+
 /** The mistakes Stockfish found, in the order they were played (PAGE-11). */
-export function MistakeList({ mistakes, player }: { mistakes: Mistake[]; player: Color }) {
+export function MistakeList({ mistakes, player, open, onOpen }: MistakeListProps) {
   return (
     <section className="mistakes">
       <div className="title">
@@ -24,20 +36,35 @@ export function MistakeList({ mistakes, player }: { mistakes: Mistake[]; player:
         The AI coach isn&apos;t connected yet. These are the mistakes Stockfish found, with a better
         move for each.
       </p>
-      <ol>
+      <ol aria-label="Mistakes">
         {mistakes.map(({ moveNumber, played, best, timeLeftMs }, index) => (
           <li className="card" key={moveNumber}>
-            <span className="number" aria-hidden="true">
-              {index + 1}
-            </span>
             <h3>
-              Move {moveNumber}: {best.moves[0]} was better
+              <button
+                aria-expanded={index === open}
+                onClick={(event) => onOpen(index, event.currentTarget)}
+              >
+                <span className="number" aria-hidden="true">
+                  {index + 1}
+                </span>{" "}
+                <span>
+                  Move {moveNumber}: {best.moves[0]} was better{" "}
+                  <span className="soft">
+                    You played <strong>{played.moves[0]}</strong>{" "}
+                    <span className={timeLeftMs < LOW_TIME_MS ? "low" : undefined}>
+                      {describeTime(timeLeftMs)} left
+                    </span>
+                  </span>
+                </span>
+              </button>
             </h3>
-            <p className="soft">{describeTime(timeLeftMs)} left</p>
-            <div className="moves">
-              <Move title="You played" line={played} player={player} />{" "}
-              <Move title="Better" line={best} player={player} />
-            </div>
+            {index === open && (
+              <div className="lines">
+                {" "}
+                <Move title="You played" line={played} player={player} />{" "}
+                <Move title="Better" line={best} player={player} />
+              </div>
+            )}
           </li>
         ))}
       </ol>

@@ -4,7 +4,7 @@ import type { Mistake } from "../core/mistakeFinder";
 import { describeOutcome } from "../core/words";
 import { GameList } from "./GameList";
 import { summarize } from "./gameWords";
-import { MistakeList } from "./MistakeList";
+import { Review } from "./Review";
 import { Robot } from "./Robot";
 import { findMistakes, loadBackup } from "./server";
 
@@ -102,7 +102,7 @@ export function App() {
           ))}
         {view.at === "mistakes" &&
           (view.mistakes.length ? (
-            <MistakeList mistakes={view.mistakes} player={view.game.playerColor} />
+            <Review game={view.game} mistakes={view.mistakes} />
           ) : (
             <Message title="Stockfish found no mistakes in this game">
               <p>{describeOutcome(view.game.outcome, view.game.playerColor)}</p>
