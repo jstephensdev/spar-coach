@@ -180,7 +180,8 @@ mockups/           kept locally, ignored by git
 
 - `core/` contains no React and doesn't depend on `server/` or `web/`.
 - **Tests come first.** For each criterion in the spec: write a test and watch it fail, write the simplest code that passes, then tidy up. A bug starts with a test that reproduces it.
-- **Everything runs in Docker,** including all tests, before anything is pushed. Changes that only touch docs can skip the tests.
+- **Everything runs in Docker,** including all tests, before anything is pushed. Changes that only touch docs can skip the tests. `docker compose run --rm --build test` runs the checks and unit tests, and `docker compose run --rm --build e2e` runs the browser tests.
+- **Credits:** `public/credits.html` names the Stockfish.js version, so it changes when Stockfish.js is upgraded. The license texts are copied in by the build and aren't committed.
 - **Tools:** Vitest and Testing Library for unit and page tests, Playwright and axe-core for the whole app, and ESLint, Prettier and strict type-checking for the code.
 - **Automated tests use prepared model replies,** so they're quick and give the same result each time. Real answers are checked by reading them, as in [Judging the coaching](#judging-the-coaching).
 

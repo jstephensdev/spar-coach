@@ -93,6 +93,7 @@ What the coach does, as numbered acceptance criteria: behavior a person or a tes
 - **PAGE-11** If the model fails, runs out of time or gives nothing that passes the checks, the page still shows the mistakes Stockfish found beside the board, in the order they were played, each with the move played, the better move and both scores. It says that the explanations are missing.
 - **PAGE-12** The reason given is one of: "The AI model stopped before it finished.", "The AI model ran out of time." or "The AI model's answer didn't match Stockfish's results."
 - **PAGE-13** With no model connected, a chosen game still shows the mistakes Stockfish found, as in `PAGE-11`, with the message: "The AI coach isn't connected yet. These are the mistakes Stockfish found, with a better move for each." The reasons in `PAGE-12` aren't shown, as no model was asked.
+- **PAGE-14** Every screen links to a credits page, which opens in a new tab so the loaded games aren't lost. It has links to the source of the coach, Spar and the Stockfish.js version used, and the licenses of the software the coach includes.
 
 ## Accessibility and layout
 

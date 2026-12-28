@@ -1,0 +1,23 @@
+/* The page's colors, from src/web/index.css. */
+body {
+  max-width: 40rem;
+  margin: 0 auto;
+  padding: 1rem;
+  background: #fff4e0;
+  color: #4a2f0c;
+  font-family: ui-rounded, "SF Pro Rounded", "Nunito", system-ui, sans-serif;
+  line-height: 1.5;
+}
+
+a {
+  color: #a33212;
+}
+
+:focus-visible {
+  outline: 3px solid #1b1b1b;
+  outline-offset: 2px;
+}
+
+li {
+  padding: 0.25rem 0;
+}

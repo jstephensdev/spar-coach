@@ -1,5 +1,7 @@
 *.md
 dist
+public/licenses
+test-results
 private
 mockups
 package-lock.json

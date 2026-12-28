@@ -1,6 +1,8 @@
 .git
 node_modules
 dist
+public/licenses
+test-results
 private
 mockups
 logs

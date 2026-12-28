@@ -7,7 +7,7 @@ import globals from "globals";
 import tseslint from "typescript-eslint";
 
 export default defineConfig(
-  globalIgnores(["dist", "private", "mockups"]),
+  globalIgnores(["dist", "test-results", "private", "mockups"]),
   js.configs.recommended,
   tseslint.configs.recommended,
   {
@@ -19,6 +19,7 @@ export default defineConfig(
       "*.config.{js,ts}",
       "src/{core,server}/**/*.ts",
       "tests/unit/{core,server}/**/*.ts",
+      "tests/e2e/**/*.ts",
       "scripts/**/*.{mjs,ts}",
     ],
     languageOptions: { globals: globals.node },

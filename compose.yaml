@@ -23,3 +23,20 @@ services:
       - /app/node_modules
     command: npm run check
     profiles: [tools]
+
+  # The whole app in a browser, sharing the coach's network so that it's on localhost, which is
+  # the only address the coach answers (PRIVATE-05).
+  e2e:
+    build:
+      context: .
+      target: e2e
+    command: npm run e2e
+    network_mode: "service:coach"
+    depends_on:
+      coach:
+        condition: service_healthy
+    ipc: host
+    init: true
+    volumes:
+      - ./test-results:/app/test-results
+    profiles: [tools]

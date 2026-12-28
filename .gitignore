@@ -11,6 +11,8 @@ logs/
 # Dependencies and build output
 node_modules/
 dist/
+public/licenses/
+test-results/
 
 mockups/
 
