@@ -1,81 +1,136 @@
 # Spar Coach
 
-A chess coach for games played in [Spar](https://github.com/jstephensdev/spar). It reads a Spar backup, looks at one finished game, and explains the two or three mistakes that mattered most: what went wrong, what was better, and how to improve.
+**Finds the mistakes that mattered most in your chess games, and explains how to improve.**
 
-> **Status:** in progress. You can load a backup, choose a game, and see the biggest mistakes Stockfish finds with a better move for each. Each review is saved, so you can open it again. An AI model can be connected to explain them, but that hasn't been tried with a real model yet. See the [build order](DESIGN.md#build-order).
+Spar Coach reads a backup from [Spar](https://github.com/jstephensdev/spar), a chess app with a bot that adapts to your rating. Choose a finished game, and Stockfish finds your biggest mistakes with a better move for each. If you connect an AI model, it picks the ones with the most useful lessons and explains them.
 
-## Run it now
+> **Status:** everything is built, but the explanations haven't been tried with a real AI model yet, only with prepared replies. Finding mistakes with Stockfish works without one. See [what's next](#whats-next).
+
+## Why Spar Coach?
+
+Spar lets you replay a game, but doesn't say where it turned or why. A chess engine can list the biggest mistakes by score, but not which ones are worth learning from. The coach combines the two: Stockfish supplies the moves and scores, and the AI model explains them.
+
+## Features
+
+- **Your biggest mistakes:** up to five from each game, with the move you played, a better one, and both scores.
+- **On the board:** arrows show both moves. Step through the whole game, with your clock as it stood at each move.
+- **Explanations, with an AI model:** what went wrong, why the other move is better, and what to practice, for two or three of the mistakes.
+- **Checked against Stockfish:** the moves and scores shown always come from Stockfish. An explanation is left out if the better move it's about isn't one that Stockfish found.
+- **Saved reviews:** open a review again at once, or have the game reviewed again.
+- **Private:** the coach runs on your computer, and only your computer can open it. With an AI model on the same computer, your games never leave it.
+- **Accessible:** built to work with a mouse, the keyboard or a screen reader, from small windows to large ones.
+
+## How it works
+
+1. **Load:** the page reads your Spar backup and lists the finished games. The backup is never changed.
+2. **Find:** four copies of Stockfish look through the game you choose, then take a closer look at the biggest mistakes. This takes at most 10 seconds.
+3. **Explain:** an AI agent gets those mistakes and the moves that follow each one. It can ask Stockfish about other positions before it answers.
+4. **Check:** code compares the answer with Stockfish's results. The model gets one chance to fix anything that doesn't match.
+
+The words in an explanation can't be checked this way, so they can still be wrong. The page says so.
+
+## Getting started
 
 You need [Docker](https://www.docker.com/), on Linux, Mac or Windows. On Windows, run the commands in PowerShell.
 
-On Linux only, first give the coach a folder it can save reviews in. It runs as user 1000 inside Docker:
+1. Get the project:
 
-```bash
-mkdir -p private/reviews && sudo chown 1000 private/reviews
-```
+   ```bash
+   git clone https://github.com/jstephensdev/spar-coach.git
+   cd spar-coach
+   ```
 
-Then, from this folder:
+2. On Linux only, give the coach a folder it can save reviews in. It runs as user 1000 inside Docker:
 
-```bash
-docker compose up -d --build coach
-```
+   ```bash
+   mkdir -p private/reviews && sudo chown 1000 private/reviews
+   ```
 
-Then open http://localhost:8090 and choose a backup, which you can save in Spar's Settings. Only your computer can open the page, and your games stay on it unless you connect an AI model that runs somewhere else.
+3. Start it:
 
-Reviews are saved in `private/reviews/` in this folder, which git ignores. Delete a file there to remove that review.
+   ```bash
+   docker compose up -d --build coach
+   ```
 
-To stop it:
+4. In Spar, open Settings and save a backup. Then open http://localhost:8090 and choose that file.
+
+To stop the coach:
 
 ```bash
 docker compose down
 ```
 
+Reviews are saved in `private/reviews/`, which git ignores. Delete a file there to remove that review.
+
 ## Connecting an AI model
 
-The coach works without one, but only shows the mistakes Stockfish finds, without explanations.
+This is optional. The example settings are for `google/gemma-4-e4b` in [LM Studio](https://lmstudio.ai/), on the same computer as the coach. It's free to use and doesn't need a key. The model is a download of about 6.4 GB (the 4-bit MLX version).
 
-1. In [LM Studio](https://lmstudio.ai/), download and load `google/gemma-4-e4b`, then start its server.
+1. In LM Studio, download and load the model, then start its server.
 
-   On Linux with Docker Engine, start it with this command instead, so that the coach can reach it from inside Docker. Docker Desktop doesn't need it on any system. LM Studio then listens on Docker's own address, which other computers normally can't reach:
+   On Linux with Docker Engine, start the server with this command instead, so that the coach can reach it from inside Docker. Docker Desktop doesn't need it on any system. LM Studio then listens on Docker's own address, which other computers normally can't reach:
 
    ```bash
    lms server start --port 1234 --bind $(docker network inspect bridge -f '{{(index .IPAM.Config 0).Gateway}}')
    ```
 
-2. Copy the example settings. They're for LM Studio on the same computer. To use another model, change them.
+2. Copy the example settings:
 
    ```bash
    cp .env.example .env
    ```
 
-3. Start the coach again, and load your backup.
+3. Start the coach again, and load your backup:
 
    ```bash
-   docker compose up -d
+   docker compose up -d coach
    ```
 
 The line above your games says whether the model is connected, and what to do if it isn't.
 
-## How it will work when it's finished
-
-1. Save a backup in Spar's Settings.
-2. Open the coach on your computer and load the backup.
-3. Choose a finished game and ask for coaching.
-4. Stockfish finds the biggest mistakes. An AI agent then picks the ones with the most useful lessons, checks its ideas with Stockfish, and explains next to the moves what went wrong and how to improve.
-5. The review is saved, so you can reopen it at once. "Review again" replaces it with a new one.
-
-By default everything runs on your computer, including the AI model, so your games never leave it and there's no API key or cost per question. You can choose another model in the settings. If it's a hosted one, the game being coached is sent to that service.
-
-Spar doesn't depend on the coach, and still works offline without it.
-
-## What the finished coach will need
-
-- [Docker](https://www.docker.com/)
-- For the explanations, [LM Studio](https://lmstudio.ai/) with the `google/gemma-4-e4b` model downloaded (about 6.4 GB for the 4-bit MLX version), or another model with an OpenAI-style API. Without one, the coach still shows the mistakes Stockfish finds
+**To use another model,** change its address and name in `.env`, and add a key if it needs one. Any service with an OpenAI-style API should work. If it isn't on your computer, the game you choose is sent to it, and the page tells you before you choose one.
 
 ## Design
 
-The coach will be written in TypeScript, with a React web page, reusing parts of Spar. [DESIGN.md](DESIGN.md) has the goals, key decisions, architecture and build order.
+What the coach does is written as numbered criteria, and tests name the ones they cover.
+
+- [DESIGN.md](DESIGN.md): goals, key decisions, architecture and build order
+- [Spec](docs/spec.md): what the coach does
+
+## Tech stack
+
+| | |
+|---|---|
+| Language / UI | TypeScript, React, Vite |
+| Server | Node |
+| Chess rules | [chess.js](https://github.com/jhlywa/chess.js) |
+| Engine | [Stockfish](https://stockfishchess.org/) (WebAssembly) |
+| AI model | Any with an OpenAI-style API, through an agent written for this project |
+| Code quality | ESLint, Prettier, TypeScript strict mode |
+| Testing | Vitest, Testing Library, Playwright, axe-core |
+| Containers | Docker |
+
+## Running the tests
+
+They run in Docker too, and use made-up games and prepared replies instead of a real model.
+
+The checks and unit tests:
+
+```bash
+docker compose run --rm --build test
+```
+
+The browser tests, which download an image of about 2.5 GB the first time:
+
+```bash
+docker compose run --rm --build e2e
+```
+
+## What's next
+
+- [ ] **Try it with a real model:** each response should take under 10 seconds
+- [ ] **Read the coaching on real games:** check that the explanations are true, clear and useful, and improve the model's instructions if they aren't
+- [ ] **Try it on Linux and Windows:** it's set up for both, but has only been run on a Mac so far
 
 ## License
 
