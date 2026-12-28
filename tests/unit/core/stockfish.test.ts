@@ -135,6 +135,44 @@ test("FACT-04: a move Stockfish swapped for another isn't given that one's score
   await rejected;
 });
 
+test("FIND-09: a search can be given a time limit, worked out when it starts", () => {
+  const { engine, sent, say } = fakeEngine();
+  const stockfish = createStockfish(engine);
+  let limit = 900;
+  void stockfish.scoreMove([], "e2e4", { depth: 16, player: "w", limitMs: () => limit });
+
+  limit = 250.4; // It changed while the engine was starting up.
+  say("uciok", "readyok");
+
+  expect(sent.at(-1)).toBe("go depth 16 movetime 250 searchmoves e2e4");
+});
+
+test("FIND-09: a search with no time left still gets a moment", () => {
+  const { stockfish, sent } = readyClient();
+
+  void stockfish.bestLines([], { ...OPTIONS, limitMs: () => -5 });
+
+  expect(sent.at(-1)).toBe("go depth 16 movetime 1");
+});
+
+test("FIND-09: a search cut short keeps the last complete set of lines", async () => {
+  const { stockfish, say } = readyClient();
+  const found = stockfish.bestLines([], OPTIONS);
+
+  say(
+    "info depth 9 multipv 1 score cp 30 pv e2e4 e7e5",
+    "info depth 9 multipv 2 score cp 20 pv d2d4 d7d5",
+    "info depth 9 multipv 3 score cp 10 pv g1f3 g8f6",
+    // Cut off while it was rethinking the best move, so this set doesn't fit together.
+    "info depth 10 multipv 1 score cp 45 lowerbound pv d2d4",
+    "info depth 9 multipv 2 score cp 30 pv e2e4 e7e5",
+    "info depth 9 multipv 3 score cp 10 pv g1f3 g8f6",
+    "bestmove d2d4",
+  );
+
+  expect((await found).map((line) => line.moves[0])).toEqual(["e2e4", "d2d4", "g1f3"]);
+});
+
 test("FACT-01: a position with no moves left is an error, and the next search still works", async () => {
   const { stockfish, say } = readyClient();
   const rejected = expect(stockfish.bestLines([], OPTIONS)).rejects.toThrow("no move");
@@ -195,6 +233,38 @@ test("AGENT-03: a search with no answer after 30 seconds is given up on, and the
   expect(failure?.message).toBe("Stockfish didn't answer");
   expect(stockfish.isRunning()).toBe(false);
   expect(engine.killed).toBe(true);
+});
+
+/** Whether a search has failed yet, and why. */
+function watch(search: Promise<unknown>) {
+  const seen: { failure?: string } = {};
+  search.catch((error: Error) => (seen.failure = error.message));
+  return seen;
+}
+
+test("FIND-09: a search with a time limit is given up on half a second after it", async () => {
+  vi.useFakeTimers();
+  const { stockfish, engine } = readyClient();
+  const seen = watch(stockfish.bestLines([], { ...OPTIONS, limitMs: () => 200 }));
+
+  await vi.advanceTimersByTimeAsync(699);
+  expect(seen.failure).toBeUndefined();
+  await vi.advanceTimersByTimeAsync(1);
+
+  expect(seen.failure).toBe("Stockfish didn't answer");
+  expect(engine.killed).toBe(true);
+});
+
+test("FIND-09: an engine that never gets ready is given up on after 5 seconds", async () => {
+  vi.useFakeTimers();
+  const { engine } = fakeEngine();
+  const seen = watch(createStockfish(engine).bestLines([], { ...OPTIONS, limitMs: () => 200 }));
+
+  await vi.advanceTimersByTimeAsync(4_999);
+  expect(seen.failure).toBeUndefined();
+  await vi.advanceTimersByTimeAsync(1);
+
+  expect(seen.failure).toBe("Stockfish didn't answer");
 });
 
 test("AGENT-06: quitting kills the engine and ends a search in progress", async () => {

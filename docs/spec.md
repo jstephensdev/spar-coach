@@ -22,9 +22,9 @@ What the coach does, as numbered acceptance criteria: behavior a person or a tes
 
 ## Chess facts
 
-- **FACT-01** Every position given to the model has Stockfish's best three moves at depth 16, or all of them if there are fewer, each with a score and the line of play that follows it.
+- **FACT-01** Every position given to the model has Stockfish's best three moves at depth 16, unless cut short (`FIND-09`), or all of them if there are fewer, each with a score and the line of play that follows it.
 - **FACT-02** A forced mate is given as the number of moves to mate and for which side, never as a score in pawns.
-- **FACT-03** Every result is saved for the run with its own ID, such as `A3`, including the mistake finder's.
+- **FACT-03** Every result is saved for the run with its own ID, such as `A3`, including one for each mistake on the mistake finder's list.
 - **FACT-04** The move the player made also has a score from Stockfish, even when it isn't one of the best three, and the line that follows it, starting with the opponent's best reply.
 - **FACT-05** Every position given to the model comes with a plain description, worked out by code: where each piece is, what has been captured, and which pieces are attacked and undefended.
 
@@ -36,8 +36,9 @@ What the coach does, as numbered acceptance criteria: behavior a person or a tes
 - **FIND-04** Each mistake has the move number, the move played, the best move, both scores, the line that follows each move, the result's ID and the player's time left.
 - **FIND-05** A loss smaller than half a pawn isn't a mistake.
 - **FIND-06** Scores beyond 10 pawns, and mates, count as 10 when sizes are compared, so a game that's already decided doesn't fill the list.
-- **FIND-08** It works in two passes: every position in the game at depth 14, then the five biggest mistakes again at depth 16. The sizes, order and scores given come from the second pass.
+- **FIND-08** It works in two passes: every position in the game at depth 14, then the five biggest mistakes again at depth 16. If one turns out not to be a mistake, the next biggest is looked at instead, while there's time. The sizes, order and scores given come from the second pass.
 - **FIND-09** It takes at most 10 seconds. On a long game or a slow computer, searches are cut short to fit, and the deepest result reached is used.
+- **FIND-10** A search that fails is tried once more. If it fails again, the run ends, and `PAGE-10` applies.
 - **FIND-07** With no mistakes to list, the player is told so and how the game ended, such as a loss on time, and the model isn't asked.
 
 ## Model

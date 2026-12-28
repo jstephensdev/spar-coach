@@ -2,11 +2,14 @@ import type { Stockfish } from "./stockfish";
 
 type Waiting = { resolve: (copy: Stockfish) => void; reject: (error: Error) => void };
 
+/** How many copies share the work. */
+export const COPIES = 4;
+
 /**
  * Several copies of Stockfish, used as if they were one. Searches run side by
  * side, one on each copy, and the rest wait their turn in order.
  */
-export function createStockfishPool(start: () => Stockfish, copies = 4): Stockfish {
+export function createStockfishPool(start: () => Stockfish, copies = COPIES): Stockfish {
   const all: Stockfish[] = [];
   try {
     while (all.length < copies) all.push(start());
