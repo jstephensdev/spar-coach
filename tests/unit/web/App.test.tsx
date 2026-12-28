@@ -1,6 +1,7 @@
 import { createEvent, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { expect, test, vi } from "vitest";
+import type { Moment } from "../../../src/core/answer";
 import type { FinishedGame } from "../../../src/core/backup";
 import type { Mistake } from "../../../src/core/mistakeFinder";
 import type { SavedReview } from "../../../src/server/reviews";
@@ -571,4 +572,85 @@ test("SAVE-01: a review that couldn't be saved says so, and its game isn't marke
   expect(await screen.findByText(/This review couldn't be saved/)).toBeInTheDocument();
   await userEvent.click(screen.getByRole("button", { name: "Your games" }));
   expect(screen.queryByText("Reviewed")).not.toBeInTheDocument();
+});
+
+/** The model's explanation of one mistake. */
+const explain = (moveNumber: number): Moment => {
+  const { played, best, timeLeftMs } = mistake(moveNumber);
+  return {
+    ...{ moveNumber, played, better: best, timeLeftMs },
+    whyMistake: `Why ${moveNumber} was a mistake.`,
+    whyBetter: "It opens the center.",
+    howToImprove: "Look at the king first.",
+  };
+};
+const EXPLAINED = {
+  ...review(mistake(1), mistake(2)),
+  explained: { model: "google/gemma-4-e4b", moments: [explain(2)], leftOut: 0 },
+};
+const PROBLEM =
+  "The AI model ran out of time. The explanations are missing, but Stockfish still found your biggest mistakes and a better move for each.";
+
+async function openSaved(saved: SavedReview) {
+  serverGives(reply(200, { games: [LOST, DRAWN], reviews: [saved] }));
+  render(<App />);
+  await choose();
+  await userEvent.click(await screen.findByRole("button", { name: "See review" }));
+}
+
+test("PAGE-06, PAGE-07, PAGE-09: with a model, the review opens with every mistake and the explanations", async () => {
+  serverGives(games, reply(200, { review: EXPLAINED, isSaved: true }));
+
+  await runFirstGame();
+
+  expect(await heading("Your two biggest mistakes")).toBeInTheDocument();
+  // The one that's explained is open, though it isn't the first mistake.
+  expect(screen.getByText("Why 2 was a mistake.")).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: /Move 1:/ })).toBeInTheDocument();
+  expect(document.body).toHaveTextContent(
+    "The explanations are written by an AI model and can be wrong.",
+  );
+  expect(document.body).not.toHaveTextContent("isn't connected yet");
+  expect(document.body).not.toHaveTextContent("left out");
+});
+
+test("SAVE-02, SAVE-03: a saved review opens with its explanations and the model's name", async () => {
+  await openSaved(EXPLAINED);
+
+  expect(screen.getByText("Why 2 was a mistake.")).toBeInTheDocument();
+  expect(screen.getByText("Reviewed Dec 21, 2026 with gemma-4-e4b")).toBeInTheDocument();
+});
+
+test("PAGE-11, PAGE-12: without explanations, the mistakes are shown with the reason", async () => {
+  await openSaved({ ...review(mistake(1), mistake(2)), problem: PROBLEM });
+
+  expect(screen.getByText(PROBLEM)).toBeInTheDocument();
+  expect(screen.getByRole("heading", { name: "Your two biggest mistakes" })).toBeInTheDocument();
+  expect(screen.getByText("Reviewed Dec 21, 2026 with Stockfish")).toBeInTheDocument();
+  expect(document.body).not.toHaveTextContent("isn't connected yet");
+  expect(document.body).not.toHaveTextContent("can be wrong");
+});
+
+test.each([
+  [1, "One explanation was left out, because it didn't pass the checks."],
+  [2, "2 explanations were left out, because they didn't pass the checks."],
+])("CHECK-05: the player is told that %i didn't pass", async (leftOut, text) => {
+  await openSaved({ ...EXPLAINED, explained: { ...EXPLAINED.explained, leftOut } });
+
+  expect(screen.getByText(text)).toBeInTheDocument();
+});
+
+test("SAVE-04: if a new review isn't saved, the page says that the earlier one is kept", async () => {
+  await openSaved(EXPLAINED);
+  const worse = { ...review(mistake(1), mistake(2)), problem: PROBLEM };
+  vi.mocked(fetch).mockImplementationOnce(reply(200, { review: worse, isSaved: false }));
+
+  await userEvent.click(screen.getByRole("button", { name: "Review again" }));
+
+  expect(
+    await screen.findByText(/isn't saved, and your earlier review is kept/),
+  ).toBeInTheDocument();
+  await userEvent.click(screen.getByRole("button", { name: "Your games" }));
+  await userEvent.click(screen.getByRole("button", { name: "See review" }));
+  expect(await screen.findByText("Why 2 was a mistake.")).toBeInTheDocument();
 });

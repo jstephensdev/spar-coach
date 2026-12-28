@@ -1,14 +1,19 @@
 import { readdirSync, readFileSync } from "node:fs";
 import * as http from "node:http";
 import { extname, join, relative } from "node:path";
+import { coachGame } from "../core/agent";
 import { BackupError, MAX_BACKUP_BYTES, readBackup, type FinishedGame } from "../core/backup";
-import { findMistakes } from "../core/mistakeFinder";
+import { findMistakes, inOrder } from "../core/mistakeFinder";
+import type { Model } from "../core/model";
 import { createResults } from "../core/results";
 import type { Stockfish } from "../core/stockfish";
 import { createReviews, type SavedReview } from "./reviews";
 
 const NOT_LOADED = "That game isn't loaded any more. Load your backup again.";
 const STOCKFISH_FAILED = "Stockfish stopped working before it finished looking at your game.";
+
+/** The AI model that explains the mistakes, and its name to show. */
+export type Coach = { name: string; model: Model };
 
 /**
  * Gives the browser the page, and connects it to the core library. The last backup
@@ -17,7 +22,8 @@ const STOCKFISH_FAILED = "Stockfish stopped working before it finished looking a
  * - `GET` gives the page's files, from `pageFolder`.
  * - `POST /api/backup`, with the file as the body, gives `{ games, reviews }`: the games
  *   newest first, and any saved reviews of them.
- * - `POST /api/games/<id>/review` finds the game's mistakes and gives `{ review, isSaved }`.
+ * - `POST /api/games/<id>/review` finds the game's mistakes, has them explained if there's a
+ *   `coach`, and gives `{ review, isSaved }`. If the page is closed first, the run is stopped.
  *
  * Anything that goes wrong gives `{ error }`, in words for the player.
  */
@@ -25,6 +31,7 @@ export function createServer(
   startStockfish: () => Stockfish,
   pageFolder: string,
   reviewFolder: string,
+  coach?: Coach,
 ): http.Server {
   const page = readPage(pageFolder);
   const reviews = createReviews(reviewFolder);
@@ -41,22 +48,42 @@ export function createServer(
     send(response, 200, { games, reviews: saved });
   }
 
-  async function coach(id: string, response: http.ServerResponse) {
+  async function review(id: string, response: http.ServerResponse) {
     const game = games.find((loaded) => loaded.id === id);
     if (!game) return send(response, 404, { error: NOT_LOADED });
+    const pageClosed = new AbortController();
     try {
       const stockfish = startStockfish();
-      // When the answer has been sent, or if the page is closed first.
-      response.on("close", stockfish.quit);
-      const mistakes = await findMistakes(game, stockfish, createResults());
-      const inOrder = mistakes.toSorted((a, b) => a.moveNumber - b.moveNumber);
-      const review: SavedReview = { gameId: id, reviewedAt: Date.now(), mistakes: inOrder };
-      send(response, 200, { review, isSaved: reviews.save(review) });
+      // When the answer has been sent, or if the page is closed first (SAVE-05).
+      response.on("close", () => {
+        pageClosed.abort();
+        stockfish.quit();
+      });
+      const found = await findAndExplain(game, stockfish, pageClosed.signal);
+      if (pageClosed.signal.aborted) return; // Nobody's waiting, and it isn't saved (SAVE-05).
+      const made: SavedReview = { gameId: id, reviewedAt: Date.now(), ...found };
+      // Explanations take longer to make, so they're never lost to a review without any (SAVE-04).
+      const isWorse = !made.explained && reviews.find(id)?.explained;
+      send(response, 200, { review: made, isSaved: !isWorse && reviews.save(made) });
     } catch (error) {
-      if (response.destroyed) return; // The page was closed, so nobody's waiting.
+      if (pageClosed.signal.aborted) return;
       console.error(error);
       send(response, 500, { error: STOCKFISH_FAILED });
     }
+  }
+
+  async function findAndExplain(
+    game: FinishedGame,
+    stockfish: Stockfish,
+    pageClosed: AbortSignal,
+  ): Promise<Pick<SavedReview, "mistakes" | "explained" | "problem">> {
+    if (!coach) return { mistakes: inOrder(await findMistakes(game, stockfish, createResults())) };
+    const coaching = await coachGame(game, stockfish, coach.model, pageClosed);
+    if (coaching.kind === "no-mistakes") return { mistakes: [] };
+    const { mistakes } = coaching;
+    if (coaching.kind === "unexplained") return { mistakes, problem: coaching.message };
+    const { moments, leftOut } = coaching;
+    return { mistakes, explained: { model: coach.name, moments, leftOut } };
   }
 
   async function answer(request: http.IncomingMessage, response: http.ServerResponse) {
@@ -68,7 +95,7 @@ export function createServer(
     const route = `${request.method} ${request.url}`;
     if (route === "POST /api/backup") return loadBackup(request, response);
     const id = route.match(/^POST \/api\/games\/([^/]+)\/review$/)?.[1];
-    if (id) return coach(id, response);
+    if (id) return review(id, response);
     send(response, 404, { error: "Not found." });
   }
 

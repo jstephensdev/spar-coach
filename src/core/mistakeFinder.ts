@@ -73,6 +73,10 @@ export async function findMistakes(
   return mistakes.sort((a, b) => b.loss - a.loss).map((look) => toMistake(game, look, results));
 }
 
+/** In the order they were played, which is how the player sees them. */
+export const inOrder = (mistakes: readonly Mistake[]) =>
+  mistakes.toSorted((a, b) => a.moveNumber - b.moveNumber);
+
 /** Tries a search that fails once more, as a copy that stopped has been replaced by then. */
 async function tryTwice<Result>(search: () => Promise<Result>): Promise<Result> {
   try {

@@ -7,6 +7,7 @@ import { join } from "node:path";
 import { afterAll, afterEach, expect, test, vi } from "vitest";
 import { MAX_BACKUP_BYTES, type FinishedGame } from "../../../src/core/backup";
 import { startEngine } from "../../../src/core/engineProcess";
+import type { Model, Reply } from "../../../src/core/model";
 import { createStockfish, type Stockfish } from "../../../src/core/stockfish";
 import { createStockfishPool } from "../../../src/core/stockfishPool";
 import type { SavedReview } from "../../../src/server/reviews";
@@ -83,8 +84,10 @@ const newFolder = () => join(folder, `reviews-${++folders}`);
 async function start(
   startStockfish: () => Stockfish = () => fakeStockfish().stockfish,
   reviews = newFolder(),
+  model?: Model,
 ) {
-  const server = createServer(startStockfish, PAGE, reviews);
+  const coach = model && { name: "some/model", model };
+  const server = createServer(startStockfish, PAGE, reviews, coach);
   server.listen(0, "127.0.0.1");
   await once(server, "listening");
   closers.push(() => {
@@ -317,6 +320,136 @@ test("SAVE-01: a review that can't be saved is still given, saying that it isn't
   expect(logged).toHaveBeenCalled();
 });
 
+/** The model's explanation of one mistake. `GAME`'s are A1, on move 7, and then A2, on move 3. */
+const moment = (move_number: number, result_id: string) => ({
+  move_number,
+  result_id,
+  better_move: "a3",
+  why_mistake: `Why ${move_number} was a mistake.`,
+  why_better: "Why it's better.",
+  how_to_improve: "What to do next time.",
+});
+const says = (...moments: object[]): Reply => ({
+  content: JSON.stringify({ moments }),
+  toolCalls: [],
+});
+const EXPLAINS: Model = { chat: async () => says(moment(7, "A1"), moment(3, "A2")) };
+const FAILS: Model = { chat: () => Promise.reject(new Error("It stopped")) };
+const twoMistakes = () => fakeStockfish({ 4: 300, 12: 500 }).stockfish;
+
+const reviewed = async (address: string) =>
+  (await (await review(address, id(1))).json()) as Reviewed;
+
+test("PAGE-06, PAGE-07: with a model, the mistakes and the explanations come together", async () => {
+  const address = await start(twoMistakes, undefined, EXPLAINS);
+  await load(address, GAME);
+
+  expect(await reviewed(address)).toMatchObject({
+    isSaved: true,
+    review: {
+      mistakes: [{ moveNumber: 3 }, { moveNumber: 7 }],
+      explained: {
+        model: "some/model",
+        leftOut: 0,
+        moments: [{ moveNumber: 3, whyMistake: "Why 3 was a mistake." }, { moveNumber: 7 }],
+      },
+    },
+  });
+});
+
+test("SAVE-01, SAVE-03: explanations are saved with the model's name, and found again", async () => {
+  const reviews = newFolder();
+  const address = await start(twoMistakes, reviews, EXPLAINS);
+  await load(address, GAME);
+
+  const last = await reviewed(address);
+
+  expect(last.review.explained?.moments).toHaveLength(2);
+  expect(await savedFor(await start(undefined, reviews), GAME)).toEqual([last.review]);
+});
+
+test("PAGE-11, PAGE-12, SAVE-01: if the model fails, the mistakes are given and saved with the reason", async () => {
+  vi.spyOn(console, "error").mockImplementation(() => {});
+  const address = await start(twoMistakes, undefined, FAILS);
+  await load(address, GAME);
+
+  const last = await reviewed(address);
+
+  expect(last).toMatchObject({
+    isSaved: true,
+    review: {
+      mistakes: [{ moveNumber: 3 }, { moveNumber: 7 }],
+      problem: expect.stringContaining("The AI model stopped before it finished."),
+    },
+  });
+  expect(last.review).not.toHaveProperty("explained");
+  expect(await savedFor(address, GAME)).toEqual([last.review]);
+});
+
+test("FIND-07: with a model, a game with no mistakes still gives an empty list", async () => {
+  const chat = vi.fn(EXPLAINS.chat);
+  const address = await start(undefined, undefined, { chat });
+  await load(address, GAME);
+
+  const only = await reviewed(address);
+
+  expect(only).toMatchObject({ isSaved: true, review: { mistakes: [] } });
+  expect(only).not.toHaveProperty("review.problem");
+  expect(chat).not.toHaveBeenCalled();
+});
+
+test("FIND-10, PAGE-10: with a model, Stockfish failing still ends the run, saying why", async () => {
+  vi.spyOn(console, "error").mockImplementation(() => {});
+  const bestLines = () => Promise.reject(new Error("Stockfish failed"));
+  const address = await start(() => ({ ...twoMistakes(), bestLines }), undefined, EXPLAINS);
+  await load(address, GAME);
+
+  const response = await review(address, id(1));
+
+  expect(response.status).toBe(500);
+  expect(await response.json()).toEqual(STOCKFISH_FAILED);
+});
+
+test("SAVE-04: a review without explanations doesn't replace one that has them", async () => {
+  vi.spyOn(console, "error").mockImplementation(() => {});
+  const chat = vi.fn(EXPLAINS.chat);
+  const address = await start(twoMistakes, undefined, { chat });
+  await load(address, GAME);
+  const earlier = await reviewed(address);
+
+  chat.mockRejectedValueOnce(new Error("It stopped"));
+  const failed = await reviewed(address);
+  expect(failed).toMatchObject({ isSaved: false, review: { problem: expect.any(String) } });
+  expect(await savedFor(address, GAME)).toEqual([earlier.review]);
+
+  const again = await reviewed(address);
+  expect(again).toMatchObject({ isSaved: true });
+});
+
+test("SAVE-05: closing the page stops the model and Stockfish, and saves nothing", async () => {
+  const { stockfish, quit } = fakeStockfish({ 4: 300, 12: 500 });
+  let signal: AbortSignal | undefined;
+  const chat: Model["chat"] = (_, options) => {
+    signal = options?.signal;
+    return new Promise(() => {});
+  };
+  const address = await start(() => stockfish, undefined, { chat });
+  await load(address, GAME);
+  const page = new AbortController();
+
+  const run = fetch(`${address}/api/games/${id(1)}/review`, {
+    method: "POST",
+    signal: page.signal,
+  });
+  await vi.waitFor(() => expect(signal).toBeDefined());
+  expect(signal!.aborted).toBe(false);
+  page.abort();
+
+  await expect(run).rejects.toThrow();
+  await vi.waitFor(() => expect(signal!.aborted).toBe(true));
+  expect(quit).toHaveBeenCalled();
+  expect(await savedFor(address, GAME)).toEqual([]);
+});
 /** A made-up review of `GAME`, as it's saved. */
 const LINE = { score: { centipawns: 0 }, moves: ["Rh3"] };
 const MISTAKE = {
@@ -328,6 +461,16 @@ const MISTAKE = {
   position: "",
 };
 const REVIEW = { gameId: id(1), reviewedAt: NOON, mistakes: [MISTAKE] };
+const MOMENT = {
+  moveNumber: 7,
+  played: LINE,
+  better: LINE,
+  timeLeftMs: 1000,
+  whyMistake: "a",
+  whyBetter: "b",
+  howToImprove: "c",
+};
+const EXPLAINED = { model: "some/model", moments: [MOMENT], leftOut: 0 };
 
 test.each([
   ["half a file", '{"gameId":'],
@@ -344,6 +487,19 @@ test.each([
     "a mistake with no score",
     JSON.stringify({ ...REVIEW, mistakes: [{ ...MISTAKE, played: { moves: ["Rh3"] } }] }),
   ],
+  ["a reason that isn't text", JSON.stringify({ ...REVIEW, problem: {} })],
+  ["empty explanations", JSON.stringify({ ...REVIEW, explained: null })],
+  [
+    "explanations of nothing",
+    JSON.stringify({ ...REVIEW, explained: { ...EXPLAINED, moments: [] } }),
+  ],
+  [
+    "an explanation with a part missing",
+    JSON.stringify({
+      ...REVIEW,
+      explained: { ...EXPLAINED, moments: [{ ...MOMENT, whyBetter: undefined }] },
+    }),
+  ],
 ])("SAVE-01: a damaged review, with %s, counts as none until it's replaced", async (_, content) => {
   vi.spyOn(console, "error").mockImplementation(() => {});
   const reviews = newFolder();
@@ -357,12 +513,16 @@ test.each([
   expect(await savedFor(address, GAME)).toHaveLength(1);
 });
 
-test("SAVE-01: a review that isn't damaged is given as it was saved", async () => {
+test.each([
+  ["no explanations", REVIEW],
+  ["explanations", { ...REVIEW, explained: EXPLAINED }],
+  ["a reason for having none", { ...REVIEW, problem: "The AI model ran out of time." }],
+])("SAVE-01: a review with %s that isn't damaged is given as it was saved", async (_, saved) => {
   const reviews = newFolder();
   mkdirSync(reviews);
-  writeFileSync(join(reviews, `${id(1)}.json`), JSON.stringify(REVIEW));
+  writeFileSync(join(reviews, `${id(1)}.json`), JSON.stringify(saved));
 
-  expect(await savedFor(await start(undefined, reviews), GAME)).toEqual([REVIEW]);
+  expect(await savedFor(await start(undefined, reviews), GAME)).toEqual([saved]);
 });
 
 test("PRIVATE-03: a saved review can't be opened as one of the page's files", async () => {

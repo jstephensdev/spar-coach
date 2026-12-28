@@ -84,9 +84,9 @@ What the coach does, as numbered acceptance criteria: behavior a person or a tes
 - **PAGE-02** If a model is set, the page says which, and whether it can be reached. If it can't, the page says what to do, and the player can still see the mistakes Stockfish finds.
 - **PAGE-03** Each finished game shows its result, how it ended, date, difficulty, both ratings, the player's color and number of moves. Games can be filtered by result, difficulty and color.
 - **PAGE-04** Coaching starts from a button on the game, or from "Review again" (`SAVE-04`). There's no box for typing a question.
-- **PAGE-05** While it works, the page shows the current step and the time so far, and offers Cancel. Cancel stops the model and Stockfish, and returns to the games.
+- **PAGE-05** While it works, the page says so, until the mistakes and any explanations are ready.
 - **PAGE-06** When it finishes, the answer opens by itself.
-- **PAGE-07** The answer is shown beside the board and moves. Choosing a moment shows the position before the player's move, with the move played and the better move marked differently, by more than color.
+- **PAGE-07** Every mistake Stockfish found is shown beside the board and moves. The ones the model chose are marked, and have its explanation as well. The first of them is open at the start. Choosing a mistake shows the position before the player's move, with the move played and the better move marked differently, by more than color.
 - **PAGE-08** The player can step through the whole game, or jump to any move, with their clock as it stood.
 - **PAGE-09** The page says that explanations are written by an AI model and can be wrong.
 - **PAGE-10** When a run ends without an answer, the page says why, and offers to try again or choose another game.
@@ -112,8 +112,8 @@ What the coach does, as numbered acceptance criteria: behavior a person or a tes
 - **SAVE-01** A finished review, with or without explanations, is saved in the project's `private/reviews/` folder, which git ignores, under the game's Spar ID. It's found again when a newer backup is loaded. If it can't be saved, it's still shown, and the page says that it isn't saved.
 - **SAVE-02** The list marks games that have a review. Their button opens it at once, without running Stockfish or the model.
 - **SAVE-03** A review shows its date and the model that wrote it, or "with Stockfish" if it has no explanations.
-- **SAVE-04** "Review again" on a review runs the coach again. The new review replaces the old one only if it succeeds.
-- **SAVE-05** A run that fails or is cancelled isn't saved, and any earlier review is kept.
+- **SAVE-04** "Review again" on a review runs the coach again. The new review replaces the old one only if it succeeds. One without explanations never replaces one that has them.
+- **SAVE-05** A run that fails isn't saved, and any earlier review is kept. Closing the page during a run stops the model and Stockfish, and nothing is saved.
 
 ## Privacy
 

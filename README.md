@@ -2,7 +2,7 @@
 
 A chess coach for games played in [Spar](https://github.com/jstephensdev/spar). It reads a Spar backup, looks at one finished game, and explains the two or three mistakes that mattered most: what went wrong, what was better, and how to improve.
 
-> **Status:** in progress. You can load a backup, choose a game, and see the biggest mistakes Stockfish finds with a better move for each. Each review is saved, so you can open it again. The AI coach that explains them isn't built yet. See the [build order](DESIGN.md#build-order).
+> **Status:** in progress. You can load a backup, choose a game, and see the biggest mistakes Stockfish finds with a better move for each. Each review is saved, so you can open it again. The AI coach that explains them is built, but can't be connected to a model yet. See the [build order](DESIGN.md#build-order).
 
 ## Run it now
 

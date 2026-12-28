@@ -1,5 +1,6 @@
 import type { Color } from "chess.js";
 import type { ReactNode } from "react";
+import type { Moment } from "../core/answer";
 import type { Mistake } from "../core/mistakeFinder";
 import type { Line } from "../core/stockfish";
 import { describeScore, describeTime } from "../core/words";
@@ -13,8 +14,12 @@ const LOW_TIME_MS = 60_000;
 
 const COUNTS = ["", "", "two ", "three ", "four ", "five "];
 
+/** One of the player's mistakes, with the model's explanation if it has one. */
+export type ShownMistake = Pick<Mistake, "moveNumber" | "played" | "best" | "timeLeftMs"> &
+  Partial<Pick<Moment, "whyMistake" | "whyBetter" | "howToImprove">>;
+
 type MistakeListProps = {
-  mistakes: Mistake[];
+  mistakes: ShownMistake[];
   player: Color;
   /** Which one shows its details. */
   open: number;
@@ -24,7 +29,7 @@ type MistakeListProps = {
   children: ReactNode;
 };
 
-/** The mistakes Stockfish found, in the order they were played (PAGE-11). */
+/** The mistakes Stockfish found, in the order they were played, with any explanations (PAGE-07). */
 export function MistakeList(props: MistakeListProps) {
   const { mistakes, player, open, onOpen, children } = props;
   return (
@@ -36,13 +41,8 @@ export function MistakeList(props: MistakeListProps) {
         </h2>
       </div>
       {children}
-      {/* Shown whenever no AI model is connected. */}
-      <p className="notice">
-        The AI coach isn&apos;t connected yet. These are the mistakes Stockfish found, with a better
-        move for each.
-      </p>
       <ol aria-label="Mistakes">
-        {mistakes.map(({ moveNumber, played, best, timeLeftMs }, index) => (
+        {mistakes.map(({ moveNumber, played, best, timeLeftMs, ...why }, index) => (
           <li className="card" key={moveNumber}>
             <h3>
               <button
@@ -58,7 +58,12 @@ export function MistakeList(props: MistakeListProps) {
                     You played <strong>{played.moves[0]}</strong>{" "}
                     <span className={timeLeftMs < LOW_TIME_MS ? "low" : undefined}>
                       {describeTime(timeLeftMs)} left
-                    </span>
+                    </span>{" "}
+                    {why.whyMistake && (
+                      <span className="reviewed">
+                        <span aria-hidden="true">✓</span> Explained
+                      </span>
+                    )}
                   </span>
                 </span>
               </button>
@@ -70,11 +75,22 @@ export function MistakeList(props: MistakeListProps) {
                 <Move title="Better" line={best} player={player} />
               </div>
             )}
+            {index === open && why.whyMistake && (
+              <div className="why">
+                {" "}
+                <p>{why.whyMistake}</p> <p>{why.whyBetter}</p>{" "}
+                <p className="practice">
+                  <strong>Practice this</strong> {why.howToImprove}
+                </p>
+              </div>
+            )}
           </li>
         ))}
       </ol>
       <p className="soft">
         Moves and scores come from Stockfish. Scores are in pawns, and plus is good for you.
+        {mistakes.some((mistake) => mistake.whyMistake) &&
+          " The explanations are written by an AI model and can be wrong."}
       </p>
     </section>
   );
