@@ -142,7 +142,7 @@ function endsAsRecorded(chess: Chess, { pgn, playerColor, outcome }: GameRecord)
 const winnerOf = (outcome: Outcome) => (outcome.kind === "win" ? outcome.winner : undefined);
 
 /** How the game ended on the board, if it did. The same checks as Spar, in the same order. */
-function outcomeOf(chess: Chess): Outcome | undefined {
+export function outcomeOf(chess: Chess): Outcome | undefined {
   if (chess.isCheckmate()) {
     // The side to move is the one that has been mated.
     return { kind: "win", winner: chess.turn() === "w" ? "b" : "w", reason: "checkmate" };
