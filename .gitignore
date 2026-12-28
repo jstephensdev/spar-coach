@@ -1,0 +1,18 @@
+# Private: games, saved reviews, notes, keys and logs
+/private/
+spar-backup-*.json
+spar-games-*.pgn
+.env
+.env.*
+!.env.example
+logs/
+*.log
+
+# Dependencies and build output
+node_modules/
+dist/
+
+mockups/
+
+# macOS
+.DS_Store

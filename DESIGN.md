@@ -1,0 +1,202 @@
+# Spar Coach: design
+
+> Explains the mistakes that mattered most in a game played in Spar, and how to improve.
+
+Spar lets a player replay a game, but doesn't say where it turned or why. A chess engine can list the biggest mistakes by score, but not which ones are worth learning from. The coach combines the two: Stockfish supplies the chess facts, and an AI agent works out what went wrong and how the player can improve.
+
+Nothing about the advice is written in advance. The mistakes aren't known until Stockfish has looked at the game, and the advice isn't known until the model has thought about those mistakes. There's no preset list of mistake types or tips.
+
+## Technology
+
+| Part | Technology |
+|---|---|
+| Language | TypeScript |
+| Web page | React |
+| Server | Node |
+| Chess rules | `chess.js` |
+| Finding mistakes | Stockfish |
+| AI model | `google/gemma-4-e4b` in LM Studio by default |
+| Saved reviews | Files in `private/reviews/`, one per reviewed game. Git ignores the folder |
+| Running it | Docker |
+
+The reasons are in [Key decisions](#key-decisions).
+
+## Goals
+
+- Coach **one finished game at a time**, read from a Spar backup.
+- Give a **short answer**: two or three key moments. Each has the move played, why it was a mistake, what was better and why, and how to improve, based on that position.
+- **Ground every recommended move and score** in a Stockfish result from the same run.
+- **Save each review**, so a game isn't reviewed again unless the player asks.
+- Take the **clock** into account, such as mistakes made when short of time.
+- Run **on the player's computer** by default, including the AI model, with the option to use another model.
+
+## Non-goals
+
+- Playing chess, or replacing any part of Spar
+- Changing a backup, or writing anything back to Spar
+- Patterns across several games
+- Accounts, hosting or use by other people
+
+## Key decisions
+
+| Area | Decision | Why |
+|---|---|---|
+| Relationship to Spar | A separate app that reads Spar's backup files | Spar stays a browser-only app, with no server or AI model to set up |
+| Input | The JSON backup, not the PGN download | It also has ratings, difficulty, and the player's color and exact time left |
+| AI model | `google/gemma-4-e4b`, run locally in LM Studio, unless the settings name another | Games stay on the computer, there's no API key or cost per question, and it's trained to use tools. Another model can be used without changing code |
+| Model connection | An OpenAI-style API, over HTTP. The address, model name and optional key are settings, kept in `.env` | Needs only an HTTP client, and LM Studio and many hosted models offer it |
+| Finding mistakes | Code finds the five biggest mistakes before the agent starts | Stockfish finds them in seconds, so the model can spend its time on explaining them |
+| Analysis speed | Four copies of Stockfish share the work: a quick pass over the whole game at depth 14, then a closer look at the five biggest mistakes at depth 16. It takes at most 10 seconds | In timings on three made-up 40-move games, both passes together took about 2.5 to 3.5 seconds. The quick pass chose 14 of the 15 mistakes that a depth 18 search chose |
+| Chess facts | Moves, scores and lines of play come from Stockfish, never from the model alone | Models can sound sure and be wrong about chess |
+| Reasons | The model is given the line that punishes the move played, and the line that follows the better move | A score says that a move was bad, but only the moves that follow show why |
+| Choosing mistakes | The model picks the two or three with the most useful lessons, not only the biggest | The biggest mistake isn't always the one worth learning from |
+| Saved reviews | Each review is saved as `private/reviews/<game ID>.json`, using the game's Spar ID. Git ignores `private/`, and Docker is given access to `private/reviews/` so reviews are kept when the coach restarts. "Review again" replaces it only if the new review succeeds | Files are kept when browser data is cleared, and work with any browser. Reviewing again takes time and can give a different explanation. The button is there for a weak explanation, or after changing the model |
+| Agent access | Reads the chosen game and asks Stockfish about positions. No file writes, shell or web access. The server saves the review, not the agent | A bad answer can't damage anything |
+| Language | TypeScript throughout: a core library, with the server and web page built on it | The same language as Spar, so its code can be reused, and the types are shared by every part. Speed isn't a concern, as Stockfish and the model do the heavy work |
+| Code from Spar | The backup reader, Stockfish client, board and move list are copied and adapted | They already work and are tested. Copying keeps the two apps separate, but a change to Spar's backup format has to be matched here |
+| Outside data | Backups, tool calls and the model's answers are checked when they arrive | TypeScript's types aren't enforced while the program runs |
+| Chess rules | `chess.js` | Spar uses it too, so both apps agree on what's legal |
+| Server | A small Node server | Connects the page to the core library, and runs Stockfish |
+| Web page | React | Spar's components can be reused |
+| Board | Spar's, with input turned off | It already shows a position without accepting moves. It needs marks for the move played and the better move |
+| Stockfish build | The `stockfish` package Spar uses, run by Node as a separate process | Spar's calibration scripts already run it this way, and there's nothing extra to install |
+| Stockfish client | Spar's, changed to keep the line of play behind each score, report the number of moves to a forced mate, and score one chosen move | Spar's keeps only the first move of each line and turns a forced mate into a high score, which isn't enough for coaching |
+| Running it | The coach in Docker, reachable only from the same computer. LM Studio runs outside Docker | A repeatable setup that matches Spar, with nothing exposed to the network |
+| License | GPL-3.0 | Matches Spar, whose code is reused, and allows Stockfish to be included |
+
+## Architecture
+
+```
+Spar backup ──> web page ──> server ──> mistake finder ──> agent loop ──> AI model
+                                              │                │          (LM Studio by default)
+                                              │                ├── get_game
+                                              │                └── analyze_position
+                                              │                          │
+                                              └──────> Stockfish <───────┘
+```
+
+- **Web page:** loads a backup, lists its finished games, and shows the answer next to the moves.
+- **Server:** passes the page's requests to the core library, sends back progress and the answer, and saves and reopens reviews.
+- **Core library:** checks the backup, runs the two steps below and checks the answer. Tests use it directly, without the server or web page.
+- **Mistake finder:** plain code that uses Stockfish to list the player's five biggest mistakes, each with the lines that show why. It takes at most 10 seconds.
+- **Agent loop:** gives the model that list, runs the tools it asks for, returns the results, and repeats until there's an answer or a limit is reached.
+
+### Tools
+
+| Tool | Input | Output |
+|---|---|---|
+| `get_game` | None. It's always the chosen game | Moves, the player's clock times, color, result, difficulty and both ratings |
+| `analyze_position` | A move number in the game, and any moves to try from there, such as move 15 and `Bg5`. Code sets up the position | An ID, and Stockfish's best three moves at depth 16, each with a score and the moves that follow. Also a plain description of the position, worked out by code: where the pieces are, what has been captured, and what is attacked and undefended |
+
+Results are kept short, so each turn is quicker and uses less memory.
+
+### Instructions for the model
+
+A first draft, to be improved while reading the coaching on real games:
+
+```text
+You are a kind and knowledgeable chess coach. You want to help the
+player understand their game and improve.
+
+You will get up to five mistakes from one finished game. Each has a
+description of the position, the move played, a better move, Stockfish's
+scores, the moves that could follow, and the player's time left.
+
+Choose the two or three with the most useful lessons, not just the
+biggest. If there are fewer than two, explain what you have.
+
+For each one, explain:
+- what went wrong, using the moves that could follow
+- why the better move works
+- how to spot or avoid this mistake next time
+
+Speak to the player as "you". Be warm, honest and specific. Use plain
+words, and explain any chess term you use. Keep each part to two or
+three sentences. Mention time only if being short of it mattered.
+
+Use only moves and facts you were given or got from Stockfish. If you
+want to test an idea, ask Stockfish. If you're not sure, don't guess.
+```
+
+The app also gives the model a fixed format for its answer, including the ID of the Stockfish result behind each better move.
+
+### Bad tool calls
+
+Tool inputs come from the model, so they're checked before use, whichever model it is. A call that can't be read, an illegal move or an engine failure is returned to the agent as a clear error, so it can try again.
+
+### Limits
+
+Each question gets at most **8 model turns**, **12 analyzed positions** and **5 minutes**. The mistake finder's own analysis doesn't count toward the 12 positions, but does count toward the time.
+
+When the turns or positions run out, the model gets one last call, without tools, to answer from what it has. The 5 minutes is a hard stop, not the expected wait, and can be lowered once the model has been timed.
+
+If the model fails, runs out of time or gives nothing that passes the checks, the player still sees the mistakes and better moves Stockfish found, and is told that the explanations are missing.
+
+These limits and the search depth are starting points, to be adjusted while building.
+
+### Checking the answer
+
+1. Every Stockfish result is saved with an ID, such as `A3`, including those from the mistake finder.
+2. For each key moment, the agent names the better move and the ID that supports it.
+3. Code confirms that the ID exists, is for that position and lists that move.
+4. The score shown comes from the saved result, not from the model's text.
+5. If a check fails, the agent gets one chance to fix it. After that, the moment is left out.
+
+This confirms the recommended move and its scores. It doesn't check the explanation, including any other moves it mentions. Explanations are checked by reading them, below.
+
+## Privacy
+
+- By default the model, Stockfish and the coach all run on the player's computer. **No game data leaves it**, and an internet connection is only needed for setup.
+- If the settings name a hosted model, the game being coached is sent to that service, and nothing else is. The page says so before coaching starts.
+- A key for a hosted model stays in `.env` on the server. It's never committed, logged or sent to the page.
+- Backups, saved reviews, notes and logs are never committed. Tests use made-up games.
+
+## Judging the coaching
+
+The coach is run on a few real games, and each answer is read against the board:
+
+- Are these the mistakes that mattered?
+- Is each reason true in that position?
+- Is the advice specific to the mistake, and something the player could act on?
+
+Poor answers are fixed by changing the facts or instructions the model is given, or by using another model.
+
+## Working on the code
+
+The coach follows Spar's way of working.
+
+```text
+src/
+  core/      backup, Stockfish, mistake finder, agent, answer checks
+  server/    connects the page to core, saves reviews
+  web/       React page
+tests/
+  unit/      core, server and page parts
+  e2e/       the whole app in a browser
+private/reviews/   saved reviews, ignored by git
+mockups/           kept locally, ignored by git
+```
+
+- `core/` contains no React and doesn't depend on `server/` or `web/`.
+- **Tests come first.** For each criterion in the spec: write a test and watch it fail, write the simplest code that passes, then tidy up. A bug starts with a test that reproduces it.
+- **Everything runs in Docker,** including all tests, before anything is pushed. Changes that only touch docs can skip the tests.
+- **Tools:** Vitest and Testing Library for unit and page tests, Playwright and axe-core for the whole app, and ESLint, Prettier and strict type-checking for the code.
+- **Automated tests use prepared model replies,** so they're quick and give the same result each time. Real answers are checked by reading them, as in [Judging the coaching](#judging-the-coaching).
+
+## Build order
+
+One version, built in this order:
+
+| # | Step | Done when |
+|---|---|---|
+| 1 | Core library, server and a basic page | A backup can be loaded, a real game chosen and its checked answer read as text |
+| 2 | The full page | The answer is shown beside the board and moves, and the page meets the rest of the [spec](docs/spec.md) |
+| 3 | Read the coaching on real games | The answers hold up against [the questions above](#judging-the-coaching) |
+
+Behavior is in the [spec](docs/spec.md), as numbered criteria.
+
+## To check while building
+
+- That tool calls work from start to finish through LM Studio
+- How long a question takes, and whether the limits fit. Finding the mistakes should take a few seconds, so nearly all of the time is the model's
+- Whether the coach in Docker can reach LM Studio without opening it to the network
