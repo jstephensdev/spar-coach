@@ -109,9 +109,9 @@ What the coach does, as numbered acceptance criteria: behavior a person or a tes
 
 ## Saved reviews
 
-- **SAVE-01** A finished review is saved in the project's `private/reviews/` folder, which git ignores, under the game's Spar ID. It's found again when a newer backup is loaded.
+- **SAVE-01** A finished review, with or without explanations, is saved in the project's `private/reviews/` folder, which git ignores, under the game's Spar ID. It's found again when a newer backup is loaded. If it can't be saved, it's still shown, and the page says that it isn't saved.
 - **SAVE-02** The list marks games that have a review. Their button opens it at once, without running Stockfish or the model.
-- **SAVE-03** A review shows its date and the model that wrote it.
+- **SAVE-03** A review shows its date and the model that wrote it, or "with Stockfish" if it has no explanations.
 - **SAVE-04** "Review again" on a review runs the coach again. The new review replaces the old one only if it succeeds.
 - **SAVE-05** A run that fails or is cancelled isn't saved, and any earlier review is kept.
 

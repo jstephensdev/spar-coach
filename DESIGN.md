@@ -50,7 +50,7 @@ The reasons are in [Key decisions](#key-decisions).
 | Chess facts | Moves, scores and lines of play come from Stockfish, never from the model alone | Models can sound sure and be wrong about chess |
 | Reasons | The model is given the line that punishes the move played, and the line that follows the better move | A score says that a move was bad, but only the moves that follow show why |
 | Choosing mistakes | The model picks the two or three with the most useful lessons, not only the biggest | The biggest mistake isn't always the one worth learning from |
-| Saved reviews | Each review is saved as `private/reviews/<game ID>.json`, using the game's Spar ID. Git ignores `private/`, and Docker is given access to `private/reviews/` so reviews are kept when the coach restarts. "Review again" replaces it only if the new review succeeds | Files are kept when browser data is cleared, and work with any browser. Reviewing again takes time and can give a different explanation. The button is there for a weak explanation, or after changing the model |
+| Saved reviews | Each review is saved as `private/reviews/<game ID>.json`, using the game's Spar ID. Git ignores `private/`, and Docker is given access to `private/reviews/` so reviews are kept when the coach restarts. "Review again" replaces it only if the new review succeeds. Until there are explanations, a review holds the mistakes Stockfish found | Files are kept when browser data is cleared, and work with any browser. Reviewing again takes time and can give a different explanation. The button is there for a weak explanation, or after changing the model |
 | Agent access | Reads the chosen game and asks Stockfish about positions. No file writes, shell or web access. The server saves the review, not the agent | A bad answer can't damage anything |
 | Language | TypeScript throughout: a core library, with the server and web page built on it | The same language as Spar, so its code can be reused, and the types are shared by every part. Speed isn't a concern, as Stockfish and the model do the heavy work |
 | Code from Spar | The backup reader, Stockfish client, game list, board, move list, robot and styles are copied and adapted | They already work and are tested. Copying keeps the two apps separate, but a change to Spar's backup format has to be matched here |
@@ -195,10 +195,10 @@ One version, built in this order. Everything the agent needs around it comes fir
 | 2 | Basic page | The coach runs in Docker, and a real game's mistakes can be read as text |
 | 3 | Board and moves | Each mistake is shown on the board, and the player can step through the game |
 | 4 | The rest of the page | Filters, drag and drop, accessibility checks and browser tests are done |
-| 5 | Answer checks | Code decides whether each key moment in an answer passes |
-| 6 | Agent | The model picks the key mistakes and explains them, with progress and Cancel, tested with prepared replies |
-| 7 | Model connection | A real game is coached through LM Studio, and the coach still works with no model connected |
-| 8 | Saved reviews | A review can be reopened without running it again |
+| 5 | Saved reviews | A game's mistakes can be reopened without running it again |
+| 6 | Answer checks | Code decides whether each key moment in an answer passes |
+| 7 | Agent | The model picks the key mistakes and explains them, with progress and Cancel, and the explanations are saved in the review. Tested with prepared replies |
+| 8 | Model connection | A real game is coached through LM Studio, and the coach still works with no model connected |
 | 9 | Read the coaching on real games | The answers hold up against [the questions above](#judging-the-coaching) |
 
 Behavior is in the [spec](docs/spec.md), as numbered criteria.

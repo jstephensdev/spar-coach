@@ -1,9 +1,11 @@
 import { expect, test } from "@playwright/test";
-import { backup, loadGames, MISTAKES, giveMistakes, openMistakes } from "./coach";
+import { backup, giveMistakes, hideSavedReviews, loadGames, MISTAKES, openMistakes } from "./coach";
 
-test("PAGE-01, PAGE-04, PAGE-06, PAGE-07: a dropped backup leads to real mistakes on the board", async ({
+test("PAGE-01, PAGE-04, PAGE-06, PAGE-07, SAVE-01, SAVE-02: a dropped backup leads to real mistakes on the board, which are saved", async ({
   page,
+  context,
 }) => {
+  await hideSavedReviews(page);
   await page.goto("/");
   const { name, buffer } = backup();
   const dataTransfer = await page.evaluateHandle(
@@ -24,6 +26,15 @@ test("PAGE-01, PAGE-04, PAGE-06, PAGE-07: a dropped backup leads to real mistake
   });
   await expect(page.getByRole("button", { name: /^\S* ?Move 3: .* was better/ })).toBeVisible();
   await expect(page.locator(".arrow")).toHaveCount(2);
+
+  // In a page that's opened afresh, the review opens without another run.
+  const fresh = await context.newPage();
+  await fresh.route("**/api/games/*/review", (route) => route.abort());
+  await fresh.goto("/");
+  await fresh.getByLabel("Choose a backup").setInputFiles(backup());
+  await fresh.getByRole("button", { name: "See review" }).click();
+  await expect(fresh.getByText(/^Reviewed .* with Stockfish$/)).toBeVisible();
+  await expect(fresh.locator(".arrow")).toHaveCount(2);
 });
 
 test("BACKUP-02: a file that isn't a backup is refused", async ({ page }) => {
@@ -59,6 +70,7 @@ test("A11Y-02: everything works with only the keyboard, and focus is always visi
 }, { project }) => {
   test.skip(project.name === "iphone", "A phone has no keyboard.");
   await giveMistakes(page, MISTAKES);
+  await hideSavedReviews(page);
   await page.goto("/");
 
   /** Presses Tab until the control with this name has focus, checking each stop on the way. */

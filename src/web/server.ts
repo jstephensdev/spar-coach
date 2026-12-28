@@ -1,17 +1,13 @@
 import type { FinishedGame } from "../core/backup";
-import type { Mistake } from "../core/mistakeFinder";
+import type { SavedReview } from "../server/reviews";
 
-/** The finished games in a backup, newest first. */
-export async function loadBackup(file: File): Promise<FinishedGame[]> {
-  const { games } = await post<{ games: FinishedGame[] }>("/api/backup", { body: file });
-  return games;
-}
+/** The finished games in a backup, newest first, and any saved reviews of them. */
+export const loadBackup = (file: File) =>
+  post<{ games: FinishedGame[]; reviews: SavedReview[] }>("/api/backup", { body: file });
 
-/** A game's mistakes, in the order they were played. */
-export async function findMistakes(game: FinishedGame): Promise<Mistake[]> {
-  const { mistakes } = await post<{ mistakes: Mistake[] }>(`/api/games/${game.id}/mistakes`);
-  return mistakes;
-}
+/** Finds a game's mistakes, and saves them as its review. */
+export const reviewGame = (game: FinishedGame) =>
+  post<{ review: SavedReview; isSaved: boolean }>(`/api/games/${game.id}/review`);
 
 /** Asks the server. If it can't help, the error's message is in words for the player. */
 async function post<Answer>(address: string, options?: RequestInit): Promise<Answer> {

@@ -25,6 +25,8 @@ ENV NODE_ENV=production
 COPY package.json package-lock.json ./
 RUN npm ci --omit=dev
 COPY --from=build /app/dist ./dist
+# The coach doesn't run as root, so it needs a folder it can save reviews in.
+RUN mkdir -p private/reviews && chown node private/reviews
 USER node
 EXPOSE 8080
 HEALTHCHECK --interval=10s --timeout=3s CMD wget -q --spider http://127.0.0.1:8080/ || exit 1

@@ -363,6 +363,31 @@ select {
   text-align: center;
 }
 
+/* A saved review's mark, beside its game's date. */
+.reviewed {
+  margin-left: 0.5rem;
+  padding: 0.125rem 0.625rem;
+  border-radius: 999px;
+  background: #dce8f4;
+  color: #143a5c;
+  font-size: 0.875rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+/* A review's date, beside "Review again". */
+.about {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.5rem 1rem;
+}
+
+.about p {
+  flex: 1 1 12rem;
+}
+
 .won {
   background: #e6f4e6;
   color: #1e5b2a;

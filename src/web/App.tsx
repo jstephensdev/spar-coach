@@ -1,16 +1,21 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { FinishedGame } from "../core/backup";
-import type { Mistake } from "../core/mistakeFinder";
 import { describeOutcome } from "../core/words";
+import type { SavedReview } from "../server/reviews";
 import { GameList, type Filters } from "./GameList";
-import { summarize } from "./gameWords";
+import { describeDate, summarize } from "./gameWords";
 import { Review } from "./Review";
 import { Robot } from "./Robot";
-import { findMistakes, loadBackup } from "./server";
+import { loadBackup, reviewGame } from "./server";
 import { useFileDrop } from "./useFileDrop";
 
 /** The last backup that was loaded. */
-type Loaded = { fileName: string; games: FinishedGame[] };
+type Loaded = {
+  fileName: string;
+  games: FinishedGame[];
+  /** The saved reviews, by the game's ID. */
+  reviews: Map<string, SavedReview>;
+};
 
 /** What the page is showing. */
 type View =
@@ -19,7 +24,7 @@ type View =
   | { at: "refused"; why: string }
   | { at: "games" }
   | { at: "running"; game: FinishedGame }
-  | { at: "mistakes"; game: FinishedGame; mistakes: Mistake[] }
+  | { at: "review"; game: FinishedGame; review: SavedReview; isSaved: boolean }
   | { at: "failed"; game: FinishedGame; why: string };
 
 /** Each screen's name, for the browser's tab and screen readers (A11Y-08). */
@@ -29,7 +34,7 @@ const NAMES: Record<View["at"], string> = {
   refused: "Backup not loaded",
   games: "Your games",
   running: "Looking through your game",
-  mistakes: "Your biggest mistakes",
+  review: "Your biggest mistakes",
   failed: "Game not finished",
 };
 
@@ -50,7 +55,9 @@ export function App() {
   async function load(file: File) {
     setView({ at: "loading" });
     try {
-      setLoaded({ fileName: file.name, games: await loadBackup(file) });
+      const { games, reviews } = await loadBackup(file);
+      const byGame = new Map(reviews.map((review) => [review.gameId, review]));
+      setLoaded({ fileName: file.name, games, reviews: byGame });
       setFilters({});
       setView({ at: "games" });
     } catch (error) {
@@ -61,10 +68,23 @@ export function App() {
   async function run(game: FinishedGame) {
     setView({ at: "running", game });
     try {
-      setView({ at: "mistakes", game, mistakes: await findMistakes(game) });
+      const { review, isSaved } = await reviewGame(game);
+      if (isSaved) {
+        setLoaded(
+          (last) => last && { ...last, reviews: new Map(last.reviews).set(game.id, review) },
+        );
+      }
+      setView({ at: "review", game, review, isSaved });
     } catch (error) {
       setView({ at: "failed", game, why: (error as Error).message });
     }
+  }
+
+  /** Opens the game's saved review at once, or else runs the coach (SAVE-02). */
+  function open(game: FinishedGame) {
+    const review = loaded?.reviews.get(game.id);
+    if (review) setView({ at: "review", game, review, isSaved: true });
+    else void run(game);
   }
 
   const showGames = () => setView({ at: "games" });
@@ -125,7 +145,7 @@ export function App() {
         {view.at === "games" &&
           loaded &&
           (loaded.games.length ? (
-            <GameList {...loaded} filters={filters} onFilter={setFilters} onChoose={run} />
+            <GameList {...loaded} filters={filters} onFilter={setFilters} onChoose={open} />
           ) : (
             <Message title="No finished games in this backup">
               <p>
@@ -135,12 +155,15 @@ export function App() {
               <FilePicker className="primary" text="Load a different backup" onChoose={load} />
             </Message>
           ))}
-        {view.at === "mistakes" &&
-          (view.mistakes.length ? (
-            <Review game={view.game} mistakes={view.mistakes} />
+        {view.at === "review" &&
+          (view.review.mistakes.length ? (
+            <Review game={view.game} mistakes={view.review.mistakes}>
+              <AboutReview {...view} onReviewAgain={() => run(view.game)} />
+            </Review>
           ) : (
             <Message title="Stockfish found no mistakes in this game">
               <p>{describeOutcome(view.game.outcome, view.game.playerColor)}</p>
+              <AboutReview {...view} onReviewAgain={() => run(view.game)} />
               <button className="primary" onClick={showGames}>
                 Choose another game
               </button>
@@ -156,6 +179,21 @@ export function App() {
         )}
       </main>
     </>
+  );
+}
+
+type AboutReviewProps = { review: SavedReview; isSaved: boolean; onReviewAgain: () => void };
+
+/** When a review was made and by what (SAVE-03), with a button to replace it (SAVE-04). */
+function AboutReview({ review, isSaved, onReviewAgain }: AboutReviewProps) {
+  return (
+    <div className="about">
+      <p className="soft">
+        Reviewed {describeDate(review.reviewedAt)} with Stockfish
+        {!isSaved && ". This review couldn't be saved, so it's gone when you leave this screen."}
+      </p>
+      <button onClick={onReviewAgain}>Review again</button>
+    </div>
   );
 }
 

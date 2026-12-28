@@ -11,8 +11,9 @@ const SCREENS: [title: string, text: string, open: (page: Page) => Promise<unkno
     "Loading your backup · Spar Coach",
     "Loading your backup",
     async (page) => {
+      await page.goto("/");
       await page.route("**/api/backup", () => {}); // Never answered.
-      await loadGames(page);
+      await page.getByLabel("Choose a backup").setInputFiles(backup());
     },
   ],
   [
@@ -21,6 +22,14 @@ const SCREENS: [title: string, text: string, open: (page: Page) => Promise<unkno
     (page) => loadGames(page, { ...backup(), buffer: Buffer.from("{}") }),
   ],
   ["Your games · Spar Coach", "2 games in", (page) => loadGames(page)],
+  [
+    "Your games · Spar Coach",
+    "Reviewed",
+    async (page) => {
+      await openMistakes(page);
+      await page.getByRole("button", { name: "Your games" }).click();
+    },
+  ],
   [
     "Your games · Spar Coach",
     "No games match these filters.",
@@ -38,7 +47,7 @@ const SCREENS: [title: string, text: string, open: (page: Page) => Promise<unkno
     "Looking through your game · Spar Coach",
     "Finding your biggest mistakes",
     async (page) => {
-      await page.route("**/api/games/*/mistakes", () => {}); // Never answered.
+      await page.route("**/api/games/*/review", () => {}); // Never answered.
       await loadGames(page);
       await coachFirst(page);
     },
@@ -58,7 +67,7 @@ const SCREENS: [title: string, text: string, open: (page: Page) => Promise<unkno
     "Stockfish stopped working",
     async (page) => {
       const json = { error: "Stockfish stopped working before it finished looking at your game." };
-      await page.route("**/api/games/*/mistakes", (route) => route.fulfill({ status: 500, json }));
+      await page.route("**/api/games/*/review", (route) => route.fulfill({ status: 500, json }));
       await loadGames(page);
       await coachFirst(page);
     },

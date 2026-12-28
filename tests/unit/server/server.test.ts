@@ -1,5 +1,5 @@
 import { once } from "node:events";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { request } from "node:http";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
@@ -7,9 +7,9 @@ import { join } from "node:path";
 import { afterAll, afterEach, expect, test, vi } from "vitest";
 import { MAX_BACKUP_BYTES, type FinishedGame } from "../../../src/core/backup";
 import { startEngine } from "../../../src/core/engineProcess";
-import type { Mistake } from "../../../src/core/mistakeFinder";
 import { createStockfish, type Stockfish } from "../../../src/core/stockfish";
 import { createStockfishPool } from "../../../src/core/stockfishPool";
+import type { SavedReview } from "../../../src/server/reviews";
 import { createServer } from "../../../src/server/server";
 
 const NOON = Date.UTC(2026, 11, 19, 12);
@@ -75,9 +75,16 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
+/** A new folder for reviews, which isn't there until one is saved. */
+let folders = 0;
+const newFolder = () => join(folder, `reviews-${++folders}`);
+
 /** Starts the server on a free port, and gives its address. */
-async function start(startStockfish: () => Stockfish = () => fakeStockfish().stockfish) {
-  const server = createServer(startStockfish, PAGE);
+async function start(
+  startStockfish: () => Stockfish = () => fakeStockfish().stockfish,
+  reviews = newFolder(),
+) {
+  const server = createServer(startStockfish, PAGE, reviews);
   server.listen(0, "127.0.0.1");
   await once(server, "listening");
   closers.push(() => {
@@ -90,8 +97,11 @@ async function start(startStockfish: () => Stockfish = () => fakeStockfish().sto
 const post = (url: string, body?: string) => fetch(url, { method: "POST", body });
 const load = (address: string, ...games: object[]) =>
   post(`${address}/api/backup`, backup(...games));
-const findMistakes = (address: string, game: string) =>
-  post(`${address}/api/games/${game}/mistakes`);
+const review = (address: string, game: string) => post(`${address}/api/games/${game}/review`);
+type Reviewed = { review: SavedReview; isSaved: boolean };
+/** The saved reviews that are given with a backup. */
+const savedFor = async (address: string, ...games: object[]) =>
+  ((await (await load(address, ...games)).json()) as { reviews: SavedReview[] }).reviews;
 
 test("BACKUP-01: loading a backup gives its finished games, newest first", async () => {
   const address = await start();
@@ -108,7 +118,7 @@ test("BACKUP-05: a backup with no finished games gives an empty list", async () 
   const response = await load(await start());
 
   expect(response.status).toBe(200);
-  expect(await response.json()).toEqual({ games: [] });
+  expect(await response.json()).toEqual({ games: [], reviews: [] });
 });
 
 test("BACKUP-02: a file that's refused says why", async () => {
@@ -131,7 +141,7 @@ test("BACKUP-02: a refused file leaves the last backup loaded", async () => {
 
   await post(`${address}/api/backup`, "1. e4 e5");
 
-  expect((await findMistakes(address, id(1))).status).toBe(200);
+  expect((await review(address, id(1))).status).toBe(200);
 });
 
 test("PAGE-11: a chosen game's mistakes are given in the order they were played", async () => {
@@ -140,11 +150,11 @@ test("PAGE-11: a chosen game's mistakes are given in the order they were played"
   const address = await start(() => stockfish);
   await load(address, GAME);
 
-  const response = await findMistakes(address, id(1));
+  const response = await review(address, id(1));
 
   expect(response.status).toBe(200);
-  const { mistakes } = (await response.json()) as { mistakes: Mistake[] };
-  expect(mistakes).toMatchObject([
+  const { review: given } = (await response.json()) as Reviewed;
+  expect(given.mistakes).toMatchObject([
     {
       moveNumber: 3,
       played: { score: { centipawns: 0 }, moves: ["Qxe5+"] },
@@ -163,10 +173,10 @@ test("FIND-07: a game with no mistakes gives an empty list", async () => {
   const address = await start();
   await load(address, GAME);
 
-  const response = await findMistakes(address, id(1));
+  const response = await review(address, id(1));
 
   expect(response.status).toBe(200);
-  expect(await response.json()).toEqual({ mistakes: [] });
+  expect(((await response.json()) as Reviewed).review.mistakes).toEqual([]);
 });
 
 test("PAGE-10: a game that isn't loaded, such as after a restart, says what to do", async () => {
@@ -175,7 +185,7 @@ test("PAGE-10: a game that isn't loaded, such as after a restart, says what to d
   // Loading another backup replaces the first.
   await load(address, { ...GAME, id: id(2) });
 
-  const response = await findMistakes(address, id(1));
+  const response = await review(address, id(1));
 
   expect(response.status).toBe(404);
   expect(await response.json()).toEqual({
@@ -194,7 +204,7 @@ test("FIND-10, PAGE-10: a search that fails twice ends the run, saying why", asy
   const address = await start(() => ({ ...stockfish, bestLines }));
   await load(address, GAME);
 
-  const response = await findMistakes(address, id(1));
+  const response = await review(address, id(1));
 
   expect(response.status).toBe(500);
   expect(await response.json()).toEqual(STOCKFISH_FAILED);
@@ -210,11 +220,11 @@ test("PAGE-10: Stockfish failing to start is explained, and the server keeps goi
   const address = await start(starts);
   await load(address, GAME);
 
-  const failed = await findMistakes(address, id(1));
+  const failed = await review(address, id(1));
 
   expect(failed.status).toBe(500);
   expect(await failed.json()).toEqual(STOCKFISH_FAILED);
-  expect((await findMistakes(address, id(1))).status).toBe(200);
+  expect((await review(address, id(1))).status).toBe(200);
 });
 
 test("PAGE-10: closing the page during a run stops Stockfish", async () => {
@@ -224,7 +234,7 @@ test("PAGE-10: closing the page during a run stops Stockfish", async () => {
   await load(address, GAME);
   const page = new AbortController();
 
-  const run = fetch(`${address}/api/games/${id(1)}/mistakes`, {
+  const run = fetch(`${address}/api/games/${id(1)}/review`, {
     method: "POST",
     signal: page.signal,
   });
@@ -234,6 +244,135 @@ test("PAGE-10: closing the page during a run stops Stockfish", async () => {
 
   await expect(run).rejects.toThrow();
   await vi.waitFor(() => expect(quit).toHaveBeenCalled());
+});
+
+test("SAVE-01: a review is saved under the game's ID, and found again after a restart, in a newer backup", async () => {
+  const reviews = newFolder();
+  const { stockfish } = fakeStockfish({ 4: 300 });
+  const first = await start(() => stockfish, reviews);
+  expect(await savedFor(first, GAME)).toEqual([]);
+  const before = Date.now();
+
+  const given = (await (await review(first, id(1))).json()) as Reviewed;
+
+  expect(given.isSaved).toBe(true);
+  expect(given.review).toMatchObject({ gameId: id(1), mistakes: [{ moveNumber: 3 }] });
+  expect(given.review.reviewedAt).toBeGreaterThanOrEqual(before);
+  expect(readdirSync(reviews)).toEqual([`${id(1)}.json`]);
+  const restarted = await start(undefined, reviews);
+  expect(await savedFor(restarted, { ...GAME, id: id(2) }, GAME)).toEqual([given.review]);
+});
+
+test("SAVE-01: a review of a game that isn't in the backup isn't given", async () => {
+  const address = await start();
+  await load(address, GAME);
+  await review(address, id(1));
+
+  expect(await savedFor(address, { ...GAME, id: id(2) })).toEqual([]);
+});
+
+test("SAVE-04: reviewing again replaces the saved review", async () => {
+  const scores: Record<number, number> = {};
+  const address = await start(() => fakeStockfish(scores).stockfish);
+  await load(address, GAME);
+  await review(address, id(1));
+
+  scores[4] = 300;
+  await review(address, id(1));
+
+  expect(await savedFor(address, GAME)).toMatchObject([{ mistakes: [{ moveNumber: 3 }] }]);
+});
+
+test("SAVE-05: a run that fails isn't saved, and the earlier review is kept", async () => {
+  vi.spyOn(console, "error").mockImplementation(() => {});
+  let fails = true;
+  const address = await start(() => {
+    if (fails) throw new Error("Stockfish couldn't be started");
+    return fakeStockfish({ 4: 300 }).stockfish;
+  });
+  await load(address, GAME);
+
+  await review(address, id(1));
+  expect(await savedFor(address, GAME)).toEqual([]);
+
+  fails = false;
+  const { review: earlier } = (await (await review(address, id(1))).json()) as Reviewed;
+  fails = true;
+  expect((await review(address, id(1))).status).toBe(500);
+  expect(await savedFor(address, GAME)).toEqual([earlier]);
+});
+
+test("SAVE-01: a review that can't be saved is still given, saying that it isn't saved", async () => {
+  const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+  const { stockfish } = fakeStockfish({ 4: 300 });
+  // A file is where the folder should be.
+  const address = await start(() => stockfish, join(folder, "secret.html"));
+  await load(address, GAME);
+
+  const response = await review(address, id(1));
+
+  expect(response.status).toBe(200);
+  const given = (await response.json()) as Reviewed;
+  expect(given).toMatchObject({ isSaved: false, review: { mistakes: [{ moveNumber: 3 }] } });
+  expect(logged).toHaveBeenCalled();
+});
+
+/** A made-up review of `GAME`, as it's saved. */
+const LINE = { score: { centipawns: 0 }, moves: ["Rh3"] };
+const MISTAKE = {
+  resultId: "A1",
+  moveNumber: 7,
+  played: LINE,
+  best: LINE,
+  timeLeftMs: 1000,
+  position: "",
+};
+const REVIEW = { gameId: id(1), reviewedAt: NOON, mistakes: [MISTAKE] };
+
+test.each([
+  ["half a file", '{"gameId":'],
+  ["nothing in it", "null"],
+  ["another game's ID", JSON.stringify({ ...REVIEW, gameId: id(2) })],
+  ["no date", JSON.stringify({ ...REVIEW, reviewedAt: undefined })],
+  ["no list of mistakes", JSON.stringify({ ...REVIEW, mistakes: undefined })],
+  ["an empty mistake", JSON.stringify({ ...REVIEW, mistakes: [null] })],
+  [
+    "a mistake with no better move",
+    JSON.stringify({ ...REVIEW, mistakes: [{ ...MISTAKE, best: { ...LINE, moves: [] } }] }),
+  ],
+  [
+    "a mistake with no score",
+    JSON.stringify({ ...REVIEW, mistakes: [{ ...MISTAKE, played: { moves: ["Rh3"] } }] }),
+  ],
+])("SAVE-01: a damaged review, with %s, counts as none until it's replaced", async (_, content) => {
+  vi.spyOn(console, "error").mockImplementation(() => {});
+  const reviews = newFolder();
+  mkdirSync(reviews);
+  writeFileSync(join(reviews, `${id(1)}.json`), content);
+  const address = await start(undefined, reviews);
+
+  expect(await savedFor(address, GAME)).toEqual([]);
+
+  await review(address, id(1));
+  expect(await savedFor(address, GAME)).toHaveLength(1);
+});
+
+test("SAVE-01: a review that isn't damaged is given as it was saved", async () => {
+  const reviews = newFolder();
+  mkdirSync(reviews);
+  writeFileSync(join(reviews, `${id(1)}.json`), JSON.stringify(REVIEW));
+
+  expect(await savedFor(await start(undefined, reviews), GAME)).toEqual([REVIEW]);
+});
+
+test("PRIVATE-03: a saved review can't be opened as one of the page's files", async () => {
+  const reviews = newFolder();
+  const address = await start(undefined, reviews);
+  await load(address, GAME);
+  await review(address, id(1));
+  expect(readFileSync(join(reviews, `${id(1)}.json`), "utf8")).toContain(id(1));
+
+  expect((await fetch(`${address}/private/reviews/${id(1)}.json`)).status).toBe(404);
 });
 
 test.each([
@@ -300,7 +439,7 @@ test.each([
   const headers = { Host: host, ...(origin && { Origin: origin }) };
 
   expect(await loadWith(address, headers)).toBe(403);
-  expect((await findMistakes(address, id(1))).status).toBe(404);
+  expect((await review(address, id(1))).status).toBe(404);
 });
 
 test("PRIVATE-02: anything else isn't found", async () => {
@@ -314,9 +453,9 @@ test("FIND-04: with the real Stockfish, moves are given as people write them", a
   const address = await start(() => createStockfishPool(() => createStockfish(startEngine())));
   await load(address, GAME);
 
-  const response = await findMistakes(address, id(1));
+  const response = await review(address, id(1));
 
-  const { mistakes } = (await response.json()) as { mistakes: Mistake[] };
+  const { mistakes } = ((await response.json()) as Reviewed).review;
   expect(mistakes.map((mistake) => mistake.played.moves[0])).toContain("Qxe5+");
   const moves = mistakes.flatMap(({ played, best }) => [...played.moves, ...best.moves]);
   // Such as "g1f3" or "e7e8q", which only Stockfish uses.
