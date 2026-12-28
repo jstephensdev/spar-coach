@@ -119,6 +119,7 @@ What the coach does, as numbered acceptance criteria: behavior a person or a tes
 - **PRIVATE-02** The web page can't be opened from another computer.
 - **PRIVATE-03** Games, saved reviews, notes and logs stay in places git ignores, and tests use made-up games.
 - **PRIVATE-04** If the model isn't on the same computer, the page says before coaching starts: "The game you choose will be sent to [service]. Nothing else in your backup is sent."
+- **PRIVATE-05** Requests from other websites open in the same browser are refused. Only the coach's own page can use the server.
 
 ## Out of scope
 
