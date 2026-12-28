@@ -1,5 +1,5 @@
 import { Chess, DEFAULT_POSITION, type Color } from "chess.js";
-import { useRef, useState } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import { flushSync } from "react-dom";
 import type { FinishedGame } from "../core/backup";
 import type { Mistake } from "../core/mistakeFinder";
@@ -13,10 +13,15 @@ import "./Review.css";
 const movesBefore = (moveNumber: number, player: Color) =>
   (moveNumber - 1) * 2 + (player === "w" ? 0 : 1);
 
-type ReviewProps = { game: FinishedGame; mistakes: Mistake[] };
+type ReviewProps = {
+  game: FinishedGame;
+  mistakes: Mistake[];
+  /** Goes under the title. */
+  children?: ReactNode;
+};
 
 /** A game's mistakes beside the board and moves (PAGE-07, PAGE-08). */
-export function Review({ game, mistakes }: ReviewProps) {
+export function Review({ game, mistakes, children }: ReviewProps) {
   const { moves, playerColor: player } = game;
   const [history] = useState(() => historyOf(game));
   const places = mistakes.map((mistake) => movesBefore(mistake.moveNumber, player));
@@ -87,7 +92,9 @@ export function Review({ game, mistakes }: ReviewProps) {
         player={player}
         open={open}
         onOpen={(index, button) => choose(places[index]!, button)}
-      />
+      >
+        {children}
+      </MistakeList>
       <section className="card game-moves" aria-label="Clock and moves">
         <Clock game={game} at={at} mistakes={places} />
         <MoveList moves={moves} at={at} mistakes={places} onChoose={choose} />

@@ -1,4 +1,5 @@
 import type { Color } from "chess.js";
+import type { ReactNode } from "react";
 import type { Mistake } from "../core/mistakeFinder";
 import type { Line } from "../core/stockfish";
 import { describeScore, describeTime } from "../core/words";
@@ -19,10 +20,13 @@ type MistakeListProps = {
   open: number;
   /** Given the button too, to scroll to. */
   onOpen: (index: number, button: Element) => void;
+  /** Goes under the title. */
+  children: ReactNode;
 };
 
 /** The mistakes Stockfish found, in the order they were played (PAGE-11). */
-export function MistakeList({ mistakes, player, open, onOpen }: MistakeListProps) {
+export function MistakeList(props: MistakeListProps) {
+  const { mistakes, player, open, onOpen, children } = props;
   return (
     <section className="mistakes">
       <div className="title">
@@ -31,6 +35,7 @@ export function MistakeList({ mistakes, player, open, onOpen }: MistakeListProps
           Your {COUNTS[mistakes.length]}biggest {mistakes.length === 1 ? "mistake" : "mistakes"}
         </h2>
       </div>
+      {children}
       {/* Shown whenever no AI model is connected. */}
       <p className="notice">
         The AI coach isn&apos;t connected yet. These are the mistakes Stockfish found, with a better

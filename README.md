@@ -2,7 +2,7 @@
 
 A chess coach for games played in [Spar](https://github.com/jstephensdev/spar). It reads a Spar backup, looks at one finished game, and explains the two or three mistakes that mattered most: what went wrong, what was better, and how to improve.
 
-> **Status:** in progress. You can load a backup, choose a game, and see the biggest mistakes Stockfish finds with a better move for each. The AI coach that explains them isn't built yet. See the [build order](DESIGN.md#build-order).
+> **Status:** in progress. You can load a backup, choose a game, and see the biggest mistakes Stockfish finds with a better move for each. Each review is saved, so you can open it again. The AI coach that explains them isn't built yet. See the [build order](DESIGN.md#build-order).
 
 ## Run it now
 
@@ -13,6 +13,8 @@ docker compose up -d --build coach
 ```
 
 Then open http://localhost:8090 and choose a backup, which you can save in Spar's Settings. Only your computer can open the page, and your games stay on it.
+
+Reviews are saved in `private/reviews/` in this folder, which git ignores. Delete a file there to remove that review.
 
 To stop it:
 

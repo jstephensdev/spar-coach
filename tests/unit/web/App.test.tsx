@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { expect, test, vi } from "vitest";
 import type { FinishedGame } from "../../../src/core/backup";
 import type { Mistake } from "../../../src/core/mistakeFinder";
+import type { SavedReview } from "../../../src/server/reviews";
 import { App } from "../../../src/web/App";
 
 /** Made-up games. */
@@ -60,7 +61,16 @@ function serverGives(...answers: (() => Promise<Response>)[]) {
 const FILE = new File(["{}"], "spar-backup-2026-12-20.json", { type: "application/json" });
 const PICKER = /^(Choose a backup|Choose another file|Load a different backup)$/;
 const choose = () => userEvent.upload(screen.getAllByLabelText(PICKER)[0]!, FILE);
-const games = reply(200, { games: [LOST, DRAWN] });
+const games = reply(200, { games: [LOST, DRAWN], reviews: [] });
+
+/** A made-up review of the first game. */
+const review = (...mistakes: Mistake[]): SavedReview => ({
+  gameId: LOST.id,
+  reviewedAt: Date.UTC(2026, 11, 21, 12),
+  mistakes,
+});
+const reviewed = (...mistakes: Mistake[]) =>
+  reply(200, { review: review(...mistakes), isSaved: true });
 
 /** Loads both games, then asks about the first one. */
 async function runFirstGame() {
@@ -110,7 +120,7 @@ test("BACKUP-01, PAGE-03: finished games are listed in the order given, with the
 
 test("PAGE-03: games are grouped by the month they ended in", async () => {
   const older = { ...LOST, id: "older", endedAt: Date.UTC(2026, 10, 29, 12) };
-  serverGives(reply(200, { games: [LOST, older] }));
+  serverGives(reply(200, { games: [LOST, older], reviews: [] }));
   render(<App />);
 
   await choose();
@@ -160,7 +170,7 @@ test("BACKUP-02: after a refused backup, the last one's games are still there", 
 });
 
 test("BACKUP-05: a backup with no finished games says so", async () => {
-  serverGives(reply(200, { games: [] }));
+  serverGives(reply(200, { games: [], reviews: [] }));
   render(<App />);
 
   await choose();
@@ -174,7 +184,7 @@ test("PAGE-04, PAGE-05: a game's button starts the run, and the current step is 
 
   await runFirstGame();
 
-  expect(server).toHaveBeenLastCalledWith(`/api/games/${LOST.id}/mistakes`, { method: "POST" });
+  expect(server).toHaveBeenLastCalledWith(`/api/games/${LOST.id}/review`, { method: "POST" });
   expect(screen.getByRole("status")).toHaveTextContent("Finding your biggest mistakes");
   expect(screen.queryByRole("button")).not.toBeInTheDocument();
 });
@@ -191,7 +201,7 @@ test("PAGE-04: each game's button is described by its game", async () => {
 });
 
 test("PAGE-06, PAGE-13: the mistakes open by themselves, saying that no model is connected", async () => {
-  serverGives(games, reply(200, { mistakes: [mistake(2)] }));
+  serverGives(games, reviewed(mistake(2)));
 
   await runFirstGame();
 
@@ -201,7 +211,7 @@ test("PAGE-06, PAGE-13: the mistakes open by themselves, saying that no model is
 });
 
 test("PAGE-12, PAGE-13: no model was asked, so nothing says that one failed", async () => {
-  serverGives(games, reply(200, { mistakes: [mistake(2)] }));
+  serverGives(games, reviewed(mistake(2)));
 
   await runFirstGame();
 
@@ -210,7 +220,7 @@ test("PAGE-12, PAGE-13: no model was asked, so nothing says that one failed", as
 });
 
 test("FIND-07: a game with no mistakes says so, and how it ended", async () => {
-  serverGives(games, reply(200, { mistakes: [] }));
+  serverGives(games, reviewed());
 
   await runFirstGame();
 
@@ -221,30 +231,26 @@ test("FIND-07: a game with no mistakes says so, and how it ended", async () => {
 
 test("PAGE-10: a failed run says why, and can be tried again", async () => {
   const why = "Stockfish stopped working before it finished looking at your game";
-  const server = serverGives(
-    games,
-    reply(500, { error: `${why}.` }),
-    reply(200, { mistakes: [mistake(2)] }),
-  );
+  const server = serverGives(games, reply(500, { error: `${why}.` }), reviewed(mistake(2)));
 
   await runFirstGame();
   expect(await screen.findByRole("alert")).toHaveTextContent(why);
   await userEvent.click(screen.getByRole("button", { name: "Try again" }));
 
   expect(await screen.findByText(NOT_CONNECTED)).toBeInTheDocument();
-  expect(server).toHaveBeenLastCalledWith(`/api/games/${LOST.id}/mistakes`, { method: "POST" });
+  expect(server).toHaveBeenLastCalledWith(`/api/games/${LOST.id}/review`, { method: "POST" });
 });
 
 test.each([
   ["a failed run", reply(500, { error: "Stockfish stopped working." })],
-  ["one with no mistakes", reply(200, { mistakes: [] })],
+  ["one with no mistakes", reviewed()],
 ])("PAGE-10: after %s, another game can be chosen", async (_, answer) => {
   serverGives(games, answer);
 
   await runFirstGame();
   await userEvent.click(await screen.findByRole("button", { name: "Choose another game" }));
 
-  expect(await screen.findAllByRole("button", { name: "Coach me" })).toHaveLength(2);
+  expect(await screen.findAllByRole("listitem")).toHaveLength(2);
 });
 
 test("PAGE-10: when the coach has stopped, the page says so", async () => {
@@ -269,8 +275,8 @@ test("PAGE-10: when the game isn't loaded any more, a backup can be loaded again
 });
 
 test.each([
-  ["the mistakes", reply(200, { mistakes: [mistake(2)] })],
-  ["a game with no mistakes", reply(200, { mistakes: [] })],
+  ["the mistakes", reviewed(mistake(2))],
+  ["a game with no mistakes", reviewed()],
   ["a failed run", reply(500, { error: "Stockfish stopped working." })],
 ])("PAGE-04: from %s, the menu leads to the games and another backup", async (_, answer) => {
   serverGives(games, answer);
@@ -284,7 +290,7 @@ test.each([
 });
 
 test("PAGE-04: the menu marks the list of games as the current screen", async () => {
-  serverGives(games, reply(200, { mistakes: [mistake(2)] }));
+  serverGives(games, reviewed(mistake(2)));
 
   await runFirstGame();
   const link = await screen.findByRole("button", { name: "Your games" });
@@ -357,7 +363,7 @@ test("PAGE-03: filters work together, and can be cleared", async () => {
 });
 
 test("PAGE-03: filters are kept while looking at a game, and cleared by a new backup", async () => {
-  serverGives(games, reply(200, { mistakes: [mistake(2)] }), games);
+  serverGives(games, reviewed(mistake(2)), games);
   render(<App />);
   await choose();
   await heading("Which game do you want to look at?");
@@ -448,7 +454,7 @@ test("A11Y-08: each screen has its own page title", async () => {
     reply(400, { error: "That file isn't a Spar backup." }),
     games,
     reply(500, { error: "Stockfish stopped working." }),
-    reply(200, { mistakes: [mistake(2)] }),
+    reviewed(mistake(2)),
   );
   const title = (name: string) => waitFor(() => expect(document.title).toBe(name));
   render(<App />);
@@ -464,7 +470,7 @@ test("A11Y-08: each screen has its own page title", async () => {
 });
 
 test("A11Y-02, A11Y-03: focus moves to each new screen, which a screen reader names", async () => {
-  serverGives(games, reply(200, { mistakes: [mistake(2)] }));
+  serverGives(games, reviewed(mistake(2)));
   render(<App />);
   expect(screen.getByRole("main")).not.toHaveFocus();
 
@@ -483,4 +489,86 @@ test("PAGE-14: credits open in a new tab, so that the loaded games aren't lost",
   const link = screen.getByRole("link", { name: "Credits and licenses (opens in a new tab)" });
   expect(link).toHaveAttribute("href", "/credits.html");
   expect(link).toHaveAttribute("target", "_blank");
+});
+
+const gamesWithReview = (...mistakes: Mistake[]) =>
+  reply(200, { games: [LOST, DRAWN], reviews: [review(...mistakes)] });
+
+test("SAVE-02: a game with a saved review is marked, and opens at once without a run", async () => {
+  const server = serverGives(gamesWithReview(mistake(2)));
+  render(<App />);
+  await choose();
+
+  await heading("Which game do you want to look at?");
+  const [first, second] = screen.getAllByRole("listitem");
+  expect(first).toHaveTextContent("Reviewed");
+  expect(second).not.toHaveTextContent("Reviewed");
+  expect(within(second!).getByRole("button", { name: "Coach me" })).toBeInTheDocument();
+  await userEvent.click(within(first!).getByRole("button", { name: "See review" }));
+
+  expect(await heading("Your biggest mistake")).toBeInTheDocument();
+  expect(server).toHaveBeenCalledTimes(1);
+});
+
+test("SAVE-02: a game is marked as soon as it's been reviewed", async () => {
+  serverGives(games, reviewed(mistake(2)));
+
+  await runFirstGame();
+  await userEvent.click(await screen.findByRole("button", { name: "Your games" }));
+  await userEvent.click(screen.getByRole("button", { name: "See review" }));
+
+  expect(await heading("Your biggest mistake")).toBeInTheDocument();
+});
+
+test.each([
+  ["mistakes", [mistake(2)]],
+  ["no mistakes", []],
+])("SAVE-03: a review with %s shows its date and what found them", async (_, mistakes) => {
+  serverGives(gamesWithReview(...mistakes));
+  render(<App />);
+  await choose();
+  await userEvent.click(await screen.findByRole("button", { name: "See review" }));
+
+  expect(screen.getByText("Reviewed Dec 21, 2026 with Stockfish")).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Review again" })).toBeInTheDocument();
+});
+
+test("SAVE-04: 'Review again' runs the coach again, and the new review replaces the old one", async () => {
+  const server = serverGives(gamesWithReview(), reviewed(mistake(2)));
+  render(<App />);
+  await choose();
+  await userEvent.click(await screen.findByRole("button", { name: "See review" }));
+  await heading("Stockfish found no mistakes in this game");
+
+  await userEvent.click(screen.getByRole("button", { name: "Review again" }));
+
+  expect(await heading("Your biggest mistake")).toBeInTheDocument();
+  expect(server).toHaveBeenLastCalledWith(`/api/games/${LOST.id}/review`, { method: "POST" });
+  await userEvent.click(screen.getByRole("button", { name: "Your games" }));
+  await userEvent.click(screen.getByRole("button", { name: "See review" }));
+  expect(await heading("Your biggest mistake")).toBeInTheDocument();
+});
+
+test("SAVE-05: if reviewing again fails, the earlier review can still be opened", async () => {
+  serverGives(gamesWithReview(mistake(2)), reply(500, { error: "Stockfish stopped working." }));
+  render(<App />);
+  await choose();
+  await userEvent.click(await screen.findByRole("button", { name: "See review" }));
+  await userEvent.click(screen.getByRole("button", { name: "Review again" }));
+
+  await screen.findByRole("alert");
+  await userEvent.click(screen.getByRole("button", { name: "Choose another game" }));
+  await userEvent.click(screen.getByRole("button", { name: "See review" }));
+
+  expect(await heading("Your biggest mistake")).toBeInTheDocument();
+});
+
+test("SAVE-01: a review that couldn't be saved says so, and its game isn't marked", async () => {
+  serverGives(games, reply(200, { review: review(mistake(2)), isSaved: false }));
+
+  await runFirstGame();
+
+  expect(await screen.findByText(/This review couldn't be saved/)).toBeInTheDocument();
+  await userEvent.click(screen.getByRole("button", { name: "Your games" }));
+  expect(screen.queryByText("Reviewed")).not.toBeInTheDocument();
 });

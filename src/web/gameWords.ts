@@ -3,6 +3,9 @@ import { DIFFICULTIES, ENDINGS } from "../core/words";
 
 const DATE = new Intl.DateTimeFormat("en-US", { dateStyle: "medium" });
 
+/** Such as "Dec 20, 2026". */
+export const describeDate = (time: number) => DATE.format(time);
+
 export type Result = "Won" | "Lost" | "Draw";
 
 /** The parts of a game's description, each in the words the page uses (PAGE-03). */
@@ -16,7 +19,7 @@ export function describeGame(game: FinishedGame) {
     result,
     /** Such as "by checkmate". */
     how: ENDINGS[outcome.reason],
-    date: DATE.format(endedAt),
+    date: describeDate(endedAt),
     difficulty: DIFFICULTIES[mode],
     ratings: `You ${Math.round(playerRating)}, bot ${Math.round(botRating)}`,
     color: `as ${playerColor === "w" ? "White" : "Black"}`,

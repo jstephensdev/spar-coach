@@ -11,6 +11,9 @@ services:
     # Only this computer can open the page (PRIVATE-02).
     ports:
       - "127.0.0.1:8090:8080"
+    # Reviews are kept here when the coach restarts (SAVE-01).
+    volumes:
+      - ./private/reviews:/app/private/reviews
 
   # The anonymous /app/node_modules volume keeps the image's Linux packages
   # visible when the source is mounted over /app.
@@ -24,16 +27,24 @@ services:
     command: npm run check
     profiles: [tools]
 
-  # The whole app in a browser, sharing the coach's network so that it's on localhost, which is
+  # A coach for the browser tests only, so that they never touch your saved reviews.
+  e2e-coach:
+    build:
+      context: .
+      target: prod
+    init: true
+    profiles: [tools]
+
+  # The whole app in a browser, sharing its coach's network so that it's on localhost, which is
   # the only address the coach answers (PRIVATE-05).
   e2e:
     build:
       context: .
       target: e2e
     command: npm run e2e
-    network_mode: "service:coach"
+    network_mode: "service:e2e-coach"
     depends_on:
-      coach:
+      e2e-coach:
         condition: service_healthy
     ipc: host
     init: true

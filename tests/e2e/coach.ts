@@ -1,6 +1,7 @@
 // What the browser tests share. The backup is made up.
 import { expect, type Page } from "@playwright/test";
 import type { Mistake } from "../../src/core/mistakeFinder";
+import type { SavedReview } from "../../src/server/reviews";
 
 const BLACK_WINS = { kind: "win", winner: "b" };
 
@@ -70,9 +71,28 @@ export const MISTAKES: Mistake[] = [
 
 /** Answers the page's request for a game's mistakes in place of the server. */
 export const giveMistakes = (page: Page, mistakes: Mistake[]) =>
-  page.route("**/api/games/*/mistakes", (route) => route.fulfill({ json: { mistakes } }));
+  page.route("**/api/games/*/review", (route) => {
+    const gameId = route.request().url().split("/").at(-2)!;
+    const review: SavedReview = { gameId, reviewedAt: Date.UTC(2026, 11, 21, 12), mistakes };
+    return route.fulfill({ json: { review, isSaved: true } });
+  });
+
+/**
+ * Leaves out saved reviews, as the tests share a server and one of them saves a review. It's
+ * done inside the page because Playwright can't pass on a file that Safari's engine sends.
+ */
+export const hideSavedReviews = (page: Page) =>
+  page.addInitScript(() => {
+    const send = window.fetch;
+    window.fetch = async (...request) => {
+      const response = await send(...request);
+      if (request[0] !== "/api/backup" || !response.ok) return response;
+      return Response.json({ ...(await response.json()), reviews: [] });
+    };
+  });
 
 export async function loadGames(page: Page, file = backup()) {
+  await hideSavedReviews(page);
   await page.goto("/");
   await page.getByLabel("Choose a backup").setInputFiles(file);
 }

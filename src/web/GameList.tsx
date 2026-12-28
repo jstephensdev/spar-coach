@@ -2,6 +2,7 @@
 import { useRef } from "react";
 import type { FinishedGame } from "../core/backup";
 import { DIFFICULTIES } from "../core/words";
+import type { SavedReview } from "../server/reviews";
 import { describeGame, type Result } from "./gameWords";
 
 const MONTH = new Intl.DateTimeFormat("en-US", { month: "long", year: "numeric" });
@@ -28,13 +29,16 @@ const FILTER_NAMES = Object.keys(FILTERS) as FilterName[];
 type GameListProps = {
   fileName: string;
   games: FinishedGame[];
+  /** By the game's ID. */
+  reviews: Map<string, SavedReview>;
   filters: Filters;
   onFilter: (filters: Filters) => void;
   onChoose: (game: FinishedGame) => void;
 };
 
 /** The games, in the order given, under a heading for each month. */
-export function GameList({ fileName, games, filters, onFilter, onChoose }: GameListProps) {
+export function GameList(props: GameListProps) {
+  const { fileName, games, reviews, filters, onFilter, onChoose } = props;
   const firstFilter = useRef<HTMLSelectElement>(null);
   const shown = games.filter((game) =>
     FILTER_NAMES.every((name) => !filters[name] || FILTERS[name].of(game) === filters[name]),
@@ -95,9 +99,9 @@ export function GameList({ fileName, games, filters, onFilter, onChoose }: GameL
             <ul aria-labelledby={id}>
               {inMonth.map((game) => (
                 <li key={game.id}>
-                  <Details game={game} />
+                  <Details game={game} isReviewed={reviews.has(game.id)} />
                   <button aria-describedby={game.id} onClick={() => onChoose(game)}>
-                    Coach me
+                    {reviews.has(game.id) ? "See review" : "Coach me"}
                   </button>
                 </li>
               ))}
@@ -109,7 +113,7 @@ export function GameList({ fileName, games, filters, onFilter, onChoose }: GameL
   );
 }
 
-function Details({ game }: { game: FinishedGame }) {
+function Details({ game, isReviewed }: { game: FinishedGame; isReviewed: boolean }) {
   const { result, how, date, difficulty, ratings, color, moves } = describeGame(game);
   // The spaces keep the words apart when it's read as one sentence.
   return (
@@ -119,6 +123,11 @@ function Details({ game }: { game: FinishedGame }) {
       </span>{" "}
       <span>
         <strong>{how}</strong> <span className="date">{date}</span>{" "}
+        {isReviewed && (
+          <span className="reviewed">
+            <span aria-hidden="true">✓</span> Reviewed
+          </span>
+        )}{" "}
         <span className="soft">{[difficulty, ratings, color, moves].join(" · ")}</span>
       </span>
     </div>
