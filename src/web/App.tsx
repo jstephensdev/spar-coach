@@ -1,12 +1,13 @@
-import { useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { FinishedGame } from "../core/backup";
 import type { Mistake } from "../core/mistakeFinder";
 import { describeOutcome } from "../core/words";
-import { GameList } from "./GameList";
+import { GameList, type Filters } from "./GameList";
 import { summarize } from "./gameWords";
 import { Review } from "./Review";
 import { Robot } from "./Robot";
 import { findMistakes, loadBackup } from "./server";
+import { useFileDrop } from "./useFileDrop";
 
 /** The last backup that was loaded. */
 type Loaded = { fileName: string; games: FinishedGame[] };
@@ -21,14 +22,36 @@ type View =
   | { at: "mistakes"; game: FinishedGame; mistakes: Mistake[] }
   | { at: "failed"; game: FinishedGame; why: string };
 
+/** Each screen's name, for the browser's tab and screen readers (A11Y-08). */
+const NAMES: Record<View["at"], string> = {
+  start: "Start",
+  loading: "Loading your backup",
+  refused: "Backup not loaded",
+  games: "Your games",
+  running: "Looking through your game",
+  mistakes: "Your biggest mistakes",
+  failed: "Game not finished",
+};
+
 export function App() {
   const [loaded, setLoaded] = useState<Loaded>();
+  // Kept here so that they're still set after looking at a game.
+  const [filters, setFilters] = useState<Filters>({});
   const [view, setView] = useState<View>({ at: "start" });
+  const main = useRef<HTMLElement>(null);
+
+  useEffect(() => {
+    document.title = view.at === "start" ? "Spar Coach" : `${NAMES[view.at]} · Spar Coach`;
+    if (view.at === "start") return;
+    // What had focus is gone, so Tab carries on from the top of the new screen (A11Y-02).
+    main.current?.focus({ preventScroll: true });
+  }, [view.at]);
 
   async function load(file: File) {
     setView({ at: "loading" });
     try {
       setLoaded({ fileName: file.name, games: await loadBackup(file) });
+      setFilters({});
       setView({ at: "games" });
     } catch (error) {
       setView({ at: "refused", why: (error as Error).message });
@@ -48,6 +71,9 @@ export function App() {
   // Not while it's working, as there's no way to stop that yet.
   const isWorking = view.at === "loading" || view.at === "running";
   const hasMenu = !isWorking && loaded && loaded.games.length > 0;
+  const isFileOver = useFileDrop((file) => {
+    if (!isWorking) void load(file);
+  });
 
   return (
     <>
@@ -68,7 +94,7 @@ export function App() {
           </nav>
         )}
       </header>
-      <main>
+      <main ref={main} tabIndex={-1} aria-label={NAMES[view.at]}>
         {/* Always here, so that a screen reader notices when it changes. */}
         <div role="status">
           {view.at === "loading" && <Progress title="Loading your backup" />}
@@ -78,7 +104,7 @@ export function App() {
             </Progress>
           )}
         </div>
-        {view.at === "start" && <Start onChoose={load} />}
+        {view.at === "start" && <Start isFileOver={isFileOver} onChoose={load} />}
         {view.at === "refused" && (
           <Problem
             why={view.why}
@@ -90,7 +116,7 @@ export function App() {
         {view.at === "games" &&
           loaded &&
           (loaded.games.length ? (
-            <GameList {...loaded} onChoose={run} />
+            <GameList {...loaded} filters={filters} onFilter={setFilters} onChoose={run} />
           ) : (
             <Message title="No finished games in this backup">
               <p>
@@ -124,7 +150,9 @@ export function App() {
   );
 }
 
-function Start({ onChoose }: { onChoose: (file: File) => void }) {
+type StartProps = { isFileOver: boolean; onChoose: (file: File) => void };
+
+function Start({ isFileOver, onChoose }: StartProps) {
   return (
     <>
       <Message title="See where your game turned">
@@ -132,7 +160,8 @@ function Start({ onChoose }: { onChoose: (file: File) => void }) {
           Load a backup from Spar and choose a finished game. Stockfish finds your biggest mistakes,
           and shows you a better move for each.
         </p>
-        <div className="drop">
+        <div className="drop" data-over={isFileOver || undefined}>
+          <strong>Drop your backup here</strong>
           <FilePicker className="primary" text="Choose a backup" onChoose={onChoose} />
           <p className="soft">A file named like spar-backup-2026-12-20.json</p>
         </div>

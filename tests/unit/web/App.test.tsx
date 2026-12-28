@@ -1,4 +1,4 @@
-import { render, screen, within } from "@testing-library/react";
+import { createEvent, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { expect, test, vi } from "vitest";
 import type { FinishedGame } from "../../../src/core/backup";
@@ -307,4 +307,153 @@ test("PAGE-05: there's no menu before a backup is loaded, or during a run", asyn
 
   expect(screen.getByRole("status")).toHaveTextContent("Finding your biggest mistakes");
   expect(screen.queryByRole("navigation")).not.toBeInTheDocument();
+});
+
+/** Read out when it changes. */
+const count = () => document.querySelector(".games [aria-live=polite]");
+const pick = (filter: string, choice: string) =>
+  userEvent.selectOptions(screen.getByLabelText(filter), choice);
+
+test.each([
+  ["Result", "Lost", "Lost by checkmate"],
+  ["Result", "Draw", "Draw by repetition"],
+  ["Difficulty", "Warm-up", "Draw by repetition"],
+  ["Color", "White", "Lost by checkmate"],
+])("PAGE-03: games can be filtered by %s: %s", async (filter, choice, shown) => {
+  serverGives(games);
+  render(<App />);
+  await choose();
+  await heading("Which game do you want to look at?");
+
+  await pick(filter, choice);
+
+  expect(screen.getAllByRole("listitem")).toHaveLength(1);
+  expect(screen.getByRole("listitem")).toHaveTextContent(shown);
+  expect(count()).toHaveTextContent("1 of 2 games in spar-backup-2026-12-20.json");
+});
+
+test("PAGE-03: filters work together, and can be cleared", async () => {
+  serverGives(games);
+  render(<App />);
+  await choose();
+  await heading("Which game do you want to look at?");
+  expect(screen.queryByRole("button", { name: "Clear filters" })).not.toBeInTheDocument();
+
+  await pick("Result", "Lost");
+  await pick("Color", "Black");
+  expect(count()).toHaveTextContent("No games match these filters.");
+  expect(screen.queryByRole("listitem")).not.toBeInTheDocument();
+
+  await userEvent.click(screen.getByRole("button", { name: "Clear filters" }));
+  expect(screen.getAllByRole("listitem")).toHaveLength(2);
+  // The button is gone, so focus goes to where the filters start (A11Y-02).
+  expect(screen.getByLabelText("Result")).toHaveFocus();
+});
+
+test("PAGE-03: filters are kept while looking at a game, and cleared by a new backup", async () => {
+  serverGives(games, reply(200, { mistakes: [mistake(2)] }), games);
+  render(<App />);
+  await choose();
+  await heading("Which game do you want to look at?");
+  await pick("Result", "Lost");
+
+  await userEvent.click(screen.getByRole("button", { name: "Coach me" }));
+  await userEvent.click(await screen.findByRole("button", { name: "Your games" }));
+  expect(screen.getByLabelText("Result")).toHaveValue("Lost");
+
+  await choose();
+  expect(await screen.findByLabelText("Result")).toHaveValue("");
+});
+
+/** Drags something over the page and drops it. Returns whether the page took it. */
+function drop(files: File[], types = ["Files"]) {
+  const dataTransfer = { files, types };
+  fireEvent.dragOver(document.body, { dataTransfer });
+  const event = createEvent.drop(document.body, { dataTransfer });
+  fireEvent(document.body, event);
+  return event.defaultPrevented;
+}
+
+test("PAGE-01: a backup can be dropped anywhere on the page", async () => {
+  const server = serverGives(games);
+  render(<App />);
+  expect(screen.getByText("Drop your backup here")).toBeInTheDocument();
+
+  expect(drop([FILE])).toBe(true);
+
+  expect(await heading("Which game do you want to look at?")).toBeInTheDocument();
+  expect(server).toHaveBeenCalledExactlyOnceWith("/api/backup", { method: "POST", body: FILE });
+});
+
+test("PAGE-01: a file dropped while it's working is ignored, and doesn't replace the page", async () => {
+  const server = serverGives(games, never);
+  await runFirstGame();
+
+  // Taken, or else the browser would leave the page to open the file.
+  expect(drop([FILE])).toBe(true);
+
+  expect(server).toHaveBeenCalledTimes(2);
+  expect(screen.getByRole("status")).toHaveTextContent("Finding your biggest mistakes");
+});
+
+test("PAGE-01: dropping anything but a file is left to the browser", () => {
+  const server = serverGives();
+  render(<App />);
+
+  expect(drop([], ["text/plain"])).toBe(false);
+
+  expect(server).not.toHaveBeenCalled();
+});
+
+test("PAGE-01: the page shows when a file is over it", () => {
+  serverGives();
+  render(<App />);
+  const area = screen.getByText("Drop your backup here").parentElement;
+  const dataTransfer = { files: [], types: ["Files"] };
+
+  fireEvent.dragOver(document.body, { dataTransfer });
+  expect(area).toHaveAttribute("data-over");
+
+  // Between two parts of the page, and then out of the window.
+  const leave = (relatedTarget: Element | null) =>
+    // jsdom's drag events leave out where the pointer went.
+    fireEvent(document.body, new MouseEvent("dragleave", { bubbles: true, relatedTarget }));
+  leave(area);
+  expect(area).toHaveAttribute("data-over");
+  leave(null);
+  expect(area).not.toHaveAttribute("data-over");
+});
+
+test("A11Y-08: each screen has its own page title", async () => {
+  serverGives(
+    reply(400, { error: "That file isn't a Spar backup." }),
+    games,
+    reply(500, { error: "Stockfish stopped working." }),
+    reply(200, { mistakes: [mistake(2)] }),
+  );
+  const title = (name: string) => waitFor(() => expect(document.title).toBe(name));
+  render(<App />);
+  await title("Spar Coach");
+  await choose();
+  await title("Backup not loaded · Spar Coach");
+  await choose();
+  await title("Your games · Spar Coach");
+  await userEvent.click(screen.getAllByRole("button", { name: "Coach me" })[0]!);
+  await title("Game not finished · Spar Coach");
+  await userEvent.click(screen.getByRole("button", { name: "Try again" }));
+  await title("Your biggest mistakes · Spar Coach");
+});
+
+test("A11Y-02, A11Y-03: focus moves to each new screen, which a screen reader names", async () => {
+  serverGives(games, reply(200, { mistakes: [mistake(2)] }));
+  render(<App />);
+  expect(screen.getByRole("main")).not.toHaveFocus();
+
+  await choose();
+  await heading("Which game do you want to look at?");
+  expect(screen.getByRole("main", { name: "Your games" })).toHaveFocus();
+
+  await userEvent.click(screen.getAllByRole("button", { name: "Coach me" })[0]!);
+  await heading("Your biggest mistake");
+  expect(screen.getByRole("main", { name: "Your biggest mistakes" })).toHaveFocus();
 });
