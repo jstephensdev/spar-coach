@@ -54,6 +54,25 @@ test("PAGE-01, BACKUP-02: a dropped folder is refused", async ({ page }, { proje
   }
 
   await expect(page.getByRole("alert")).toContainText("That's a folder, not a Spar backup");
+  await expect(page.getByText("Drop your backup here")).toBeVisible();
+});
+
+test("PAGE-01: a link to a file is refused, and no tab opens", async ({ page, context }, {
+  project,
+}) => {
+  test.skip(project.name === "iphone", "Only Chrome can be made to drop a real link.");
+  await page.goto("/");
+
+  const chrome = await context.newCDPSession(page);
+  const link = { mimeType: "text/uri-list", data: "file:///tmp/spar-backup-2026-12-20.json" };
+  const data = { items: [link], files: [], dragOperationsMask: 1 };
+  for (const type of ["dragEnter", "dragOver", "drop"] as const) {
+    await chrome.send("Input.dispatchDragEvent", { type, x: 100, y: 200, data });
+  }
+
+  await expect(page.getByRole("alert")).toContainText("That's a link, not the file itself");
+  await expect(page.getByText("Drop your backup here")).toBeVisible();
+  expect(context.pages()).toHaveLength(1);
 });
 
 test("PAGE-03: games can be filtered", async ({ page }) => {

@@ -47,6 +47,8 @@ export function App() {
   const [filters, setFilters] = useState<Filters>({});
   const [view, setView] = useState<View>({ at: "start" });
   const [coach, setCoach] = useState<CoachStatus>({});
+  /** What was dropped in place of a file, if anything. The screen stays as it was. */
+  const [notAFile, setNotAFile] = useState<"folder" | "link">();
   const main = useRef<HTMLElement>(null);
 
   useEffect(() => {
@@ -57,6 +59,7 @@ export function App() {
   }, [view.at]);
 
   async function load(file: File) {
+    setNotAFile(undefined);
     setView({ at: "loading" });
     try {
       const { games, reviews } = await loadBackup(file);
@@ -110,10 +113,10 @@ export function App() {
   const isWorking = view.at === "loading" || view.at === "running";
   /** Whether there are games to go back to. */
   const canLeave = !isWorking && loaded && loaded.games.length > 0;
-  const isFileOver = useFileDrop((file, isFolder) => {
+  const isFileOver = useFileDrop((dropped) => {
     if (isWorking) return;
-    if (isFolder) setView({ at: "refused", why: "That's a folder, not a Spar backup." });
-    else void load(file);
+    if (typeof dropped === "string") setNotAFile(dropped);
+    else void load(dropped);
   });
 
   return (
@@ -202,6 +205,16 @@ export function App() {
           </Problem>
         )}
       </main>
+      {notAFile && (
+        <NotAFile
+          dropped={notAFile}
+          onClose={() => {
+            setNotAFile(undefined);
+            // The button that had focus is gone (A11Y-02).
+            main.current?.focus({ preventScroll: true });
+          }}
+        />
+      )}
     </>
   );
 }
@@ -252,6 +265,30 @@ function AboutReview({ review, isSaved, hasEarlier, onReviewAgain }: AboutReview
             : ". This review couldn't be saved, so it's gone when you leave this screen.")}
       </p>
       <button onClick={onReviewAgain}>Review again</button>
+    </div>
+  );
+}
+
+/** A small message over the page, for a folder or link dropped in place of a file (PAGE-01). */
+function NotAFile(props: { dropped: "folder" | "link"; onClose: () => void }) {
+  const { dropped, onClose } = props;
+  return (
+    <div role="alert" className="card popup">
+      {dropped === "folder" ? (
+        <p>
+          <strong>That's a folder, not a Spar backup.</strong> Open it and drag the backup file
+          itself, or choose it here.
+        </p>
+      ) : (
+        <p>
+          <strong>That's a link, not the file itself.</strong> Some apps, such as VS Code, give the
+          browser only a link when you drag a file, and it isn't allowed to open it. Drag the file
+          from Finder or File Explorer, or choose it here.
+        </p>
+      )}
+      <button className="link" onClick={onClose}>
+        Close
+      </button>
     </div>
   );
 }

@@ -218,6 +218,23 @@ button:hover,
   background: var(--butter);
 }
 
+/* A small message over the top of the page, which stays as it was. */
+.popup {
+  position: fixed;
+  top: 1rem;
+  right: 1rem;
+  left: 1rem;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  max-width: 35rem;
+  margin: 0 auto;
+  padding: 0.75rem 1.25rem;
+  border-color: var(--coral);
+  font-size: 0.875rem;
+}
+
 .promise {
   display: flex;
   gap: 0.75rem;

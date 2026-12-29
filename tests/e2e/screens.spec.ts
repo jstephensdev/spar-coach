@@ -16,6 +16,19 @@ const coachFirst = (page: Page) => page.getByRole("button", { name: "Coach me" }
 const SCREENS: [title: string, text: string, open: (page: Page) => Promise<unknown>][] = [
   ["Spar Coach", "Drop your backup here", (page) => page.goto("/")],
   [
+    "Spar Coach",
+    "That's a link, not the file itself.",
+    async (page) => {
+      await page.goto("/");
+      const dataTransfer = await page.evaluateHandle(() => {
+        const transfer = new DataTransfer();
+        transfer.setData("text/uri-list", "https://example.com/");
+        return transfer;
+      });
+      await page.dispatchEvent("body", "drop", { dataTransfer });
+    },
+  ],
+  [
     "Loading your backup · Spar Coach",
     "Loading your backup",
     async (page) => {
