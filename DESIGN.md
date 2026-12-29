@@ -234,6 +234,7 @@ The scripts in `package.json` are run through these, not directly on the compute
 - **`test` and `evals` work on the project folder itself,** so formatting and new packages change the real files. The evals also write their build to `dist/evals/`, which git ignores. On Linux with Docker Engine, new files they create belong to root.
 - **Upgrading Playwright** takes two steps. First run `docker compose run --rm --build test npm install --save-dev --save-exact @playwright/test@<version>`, which updates `package.json` and `package-lock.json` together. Then change the image tag in the `Dockerfile` to the same version. Don't edit the version in `package.json` by hand, as every build fails if the lockfile doesn't match.
 - **Only these commands are used,** along with `docker compose logs coach` and others that only read. If a task needs something else, it's agreed first, and added here if it will be needed again.
+- **Keys are never printed.** `docker compose config` and `docker inspect` only read, but they show the values in `.env`, so they're used only with options that leave those out, such as `docker compose config --services`.
 
 ## Build order
 
