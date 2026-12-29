@@ -1,5 +1,9 @@
 import { ANSWER_NOW } from "../src/core/agent";
-import { UnavailableError, type Model, type Reply } from "../src/core/model";
+import { UnavailableError, type FailedBy, type Model, type Reply } from "../src/core/model";
+import { messageOf } from "./errors";
+
+/** What a tool gave back. `failedBy` is missing if it worked. */
+export type Told = { text: string; failedBy?: FailedBy };
 
 /** One response from the model, or its failure to give one. */
 export type Response = {
@@ -8,7 +12,7 @@ export type Response = {
   /** Whether it was asked to fix its answer (CHECK-04). */
   isFix: boolean;
   /** What the tools it had just used gave back. */
-  toolResults: string[];
+  toolResults: Told[];
   /** Missing if the model failed or ran out of time. */
   reply?: Reply;
   /** Why there's no reply, unless it ran out of time. */
@@ -35,15 +39,15 @@ export function record(model: Model) {
         isFix: lastReply >= 0 && messages.at(-1)!.role === "user",
         toolResults: messages
           .slice(lastReply + 1)
-          .filter(({ role }) => role === "tool")
-          .map(({ content }) => content),
+          .filter((message) => message.role === "tool")
+          .map(({ content, failedBy }) => ({ text: content, failedBy })),
       };
       if (!responses.length) facts.push(messages.at(-1)!.content);
       facts.push(
         ...response.toolResults
-          .filter((result) => !result.startsWith("Error:"))
+          .filter(({ failedBy }) => !failedBy)
           // The coach adds this to the last result. It isn't a fact, and the judge would obey it.
-          .map((result) => result.replace(ANSWER_NOW, "").trimEnd()),
+          .map(({ text }) => text.replace(ANSWER_NOW, "").trimEnd()),
       );
       responses.push(response);
       const start = performance.now();
@@ -52,7 +56,7 @@ export function record(model: Model) {
         return response.reply;
       } catch (error) {
         if (!options?.signal?.aborted) {
-          response.failure = error instanceof Error ? error.message : String(error);
+          response.failure = messageOf(error);
           response.isOutage = error instanceof UnavailableError;
         }
         throw error;

@@ -66,6 +66,7 @@ test("AGENT-02: there are two tools, and any other is an error", async () => {
   expect(await run("read_file")).toEqual({
     text: "Error: there's no tool called read_file. Use get_game or analyze_position.",
     askedStockfish: false,
+    failedBy: "model",
   });
 });
 
@@ -254,6 +255,7 @@ test("AGENT-03, AGENT-07: an engine failure is an error, and counts as asking St
   expect(await analyze({ move_number: 1 })).toEqual({
     text: "Error: Stockfish couldn't analyze that position. Try again, or use what you have.",
     askedStockfish: true,
+    failedBy: "stockfish",
   });
   expect(results.get("A1")).toBeUndefined();
 });

@@ -3,7 +3,7 @@ import type { Coaching } from "../src/core/agent";
 import type { FinishedGame } from "../src/core/backup";
 import type { ToolCall } from "../src/core/model";
 import type { ExpectedCall, TurnCase } from "./dataset";
-import type { Response } from "./recorder";
+import type { Response, Told } from "./recorder";
 
 /** From 0 to 1, or null where a score doesn't apply, so that it isn't counted. */
 export type Scores = Record<string, number | null>;
@@ -27,7 +27,7 @@ export function scoreCoaching(
     "Passed in the end": Number(passed),
     "Moments kept": moments.length ? moments.length / (moments.length + leftOut) : 0,
     "Key mistakes explained": share(keyMoves, (move) => explained.includes(move)),
-    "Tool calls that worked": share(results.filter(isModelsDoing), worked),
+    "Tool calls that worked": scoreCalls(results),
     "Stopped using tools when told": share(
       responses.filter(({ canUseTools, reply }) => !canUseTools && reply),
       ({ reply }) => !reply!.toolCalls.length,
@@ -41,7 +41,7 @@ export function scoreTurn(
   { expected }: TurnCase,
   game: FinishedGame,
   response: Response,
-  { toolResults, passed }: { toolResults: string[]; passed: boolean },
+  { toolResults, passed }: { toolResults: Told[]; passed: boolean },
 ): Scores {
   const calls = response.reply?.toolCalls ?? [];
   const shouldAnswer = expected === "answer";
@@ -51,7 +51,7 @@ export function scoreTurn(
     "Asked for the right thing": shouldAnswer
       ? null
       : Number(calls.some((call) => matches(call, expected, game))),
-    "Tool calls that worked": share(toolResults.filter(isModelsDoing), worked),
+    "Tool calls that worked": scoreCalls(toolResults),
     "Under 10 seconds": scoreSpeed([response]),
   };
 }
@@ -64,9 +64,12 @@ export function share<Item>(items: readonly Item[], passes: (item: Item) => bool
   return items.length ? items.filter(passes).length / items.length : null;
 }
 
-const worked = (result: string) => !result.startsWith("Error:");
-/** Stockfish failing isn't the model's mistake. */
-const isModelsDoing = (result: string) => !result.startsWith("Error: Stockfish");
+/** Stockfish failing isn't the model's mistake, so those calls aren't counted. */
+const scoreCalls = (results: readonly Told[]) =>
+  share(
+    results.filter(({ failedBy }) => failedBy !== "stockfish"),
+    ({ failedBy }) => !failedBy,
+  );
 
 function matches(
   { name, arguments: args }: ToolCall,

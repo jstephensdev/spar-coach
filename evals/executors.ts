@@ -1,19 +1,14 @@
-import {
-  coachGame,
-  firstMessages,
-  MAX_POSITIONS,
-  NO_MORE_POSITIONS,
-  type Coaching,
-} from "../src/core/agent";
+import { coachGame, firstMessages, TIME_MS, type Coaching } from "../src/core/agent";
 import { checkAnswer } from "../src/core/answer";
 import { findMistakes, type Mistake } from "../src/core/mistakeFinder";
 import type { Model } from "../src/core/model";
 import { createResults } from "../src/core/results";
 import type { Stockfish } from "../src/core/stockfish";
-import { ANALYZE_POSITION, createTools } from "../src/core/tools";
+import { createTools } from "../src/core/tools";
 import type { GameCase, TurnCase } from "./dataset";
+import { messageOf } from "./errors";
 import { judgeMoment, scoreVerdicts, type Verdict } from "./judge";
-import { record, type Response } from "./recorder";
+import { record, type Response, type Told } from "./recorder";
 import { scoreCoaching, scoreTurn, type Scores } from "./scorers";
 
 /** What happened in one case. Everything the model wrote is kept, so that it can be read. */
@@ -28,12 +23,11 @@ export type CaseResult = {
   problem?: string;
   /** What the coach was told, for the judge. */
   facts?: string[];
-  /** Explanations the judge gave no usable answer about. They aren't scored. */
+  /** Explanations with no usable answer from the judge. They aren't scored. */
   unjudged?: number;
+  /** What went wrong, if the judge's service couldn't be used for some of those. */
+  judgeOutage?: string;
 };
-
-/** As long as a whole run gets (AGENT-06). */
-const TURN_MS = 60_000;
 
 /** Asks for a single response, and tries any tools it asks for. */
 export async function runTurn(
@@ -56,7 +50,8 @@ export async function runTurn(
     await recorded.model.chat(messages, {
       tools: tools.list,
       canUseTools: turn.canUseTools ?? true,
-      signal: AbortSignal.timeout(TURN_MS),
+      // As long as a whole run gets (AGENT-06).
+      signal: AbortSignal.timeout(TIME_MS),
     });
   } catch (error) {
     console.error(error);
@@ -64,17 +59,9 @@ export async function runTurn(
   const response = recorded.responses[0]!;
   const { responses } = recorded;
   if (response.isOutage) return unscored(turn.id, "turn", response.failure!, responses);
-  const toolResults: string[] = [];
-  let positions = 0;
+  const toolResults: Told[] = [];
   for (const call of response.reply?.toolCalls ?? []) {
-    // The coach's own limit (AGENT-04), so that a model that repeats itself can't hold things up.
-    if (call.name === ANALYZE_POSITION.name && positions === MAX_POSITIONS) {
-      toolResults.push(NO_MORE_POSITIONS);
-      continue;
-    }
-    const { text, askedStockfish } = await tools.run(call);
-    if (askedStockfish) positions++;
-    toolResults.push(text);
+    toolResults.push(await tools.run(call));
   }
   const { moments, problems } = checkAnswer(
     response.reply?.content ?? "",
@@ -133,11 +120,17 @@ export async function judgeGame(
   if (problem) return result;
   const verdicts: Verdict[] = [];
   let unjudged = 0;
+  let judgeOutage: string | undefined;
   for (const moment of coaching?.kind === "explained" ? coaching.moments : []) {
-    const verdict = await judgeMoment(moment, game.playerColor, facts, judge);
-    if (verdict) verdicts.push(verdict);
-    else unjudged++;
+    try {
+      const verdict = await judgeMoment(moment, game.playerColor, facts, judge);
+      if (verdict) verdicts.push(verdict);
+      else unjudged++;
+    } catch (error) {
+      unjudged++;
+      judgeOutage = messageOf(error);
+    }
   }
   const scores = { ...result.scores, ...scoreVerdicts(verdicts) };
-  return { ...result, scores, verdicts, unjudged };
+  return { ...result, scores, verdicts, unjudged, judgeOutage };
 }

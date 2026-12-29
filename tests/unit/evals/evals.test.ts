@@ -197,6 +197,22 @@ test("tool calls are scored, and so is using them after being told to stop", asy
   });
 });
 
+test("a call that Stockfish failed on isn't counted, and isn't a fact", async () => {
+  const position = use("analyze_position", { move_number: 3, moves: ["Nf3"] });
+  const failing: Stockfish = {
+    ...stockfish,
+    async bestLines(moves, options) {
+      if (moves.at(-1) === "g1f3" && moves.length === 5) throw new Error("Stockfish failed");
+      return stockfish.bestLines(moves, options);
+    },
+  };
+
+  const { scores, facts } = await runGame(GAME, failing, fakeModel(position, GOOD).model);
+
+  expect(scores).toMatchObject({ "Tool calls that worked": null, "Passed in the end": 1 });
+  expect(facts).toHaveLength(1);
+});
+
 test("a response of 10 seconds or more is slow", async () => {
   let now = 0;
   vi.spyOn(performance, "now").mockImplementation(() => now);
@@ -486,6 +502,30 @@ test("a run that was stopped or had an outage isn't compared with if an earlier 
   expect(last!.date).toBe(saved(1).date);
   expect(skipped).toBe(2);
   expect(describeRun(saved(4), last, skipped)).toContain("The last 2 runs weren't compared with");
+});
+
+test("a judge's outage is reported, and that run isn't compared with", async () => {
+  const judged = async (reply: Reply | Error) => {
+    const models = {
+      coach: { name: "coach", model: fakeModel(GOOD).model },
+      judge: { name: "judge", model: fakeModel(verdict(true), reply).model },
+    };
+    const text = await runEvals({ games: [GAME], turns: [] }, { ...models, stockfish }, folder);
+    await new Promise((resolve) => setTimeout(resolve, 5)); // The files are named by the time.
+    return text;
+  };
+
+  await judged(verdict(true));
+  const down = await judged(new UnavailableError("It's down"));
+  const after = await judged(verdict(false));
+
+  expect(down).toContain("Explanations with no usable answer from the judge: 1");
+  expect(down).toContain("The judge's service couldn't be used for some of them: It's down");
+  // The verdict it did give still counts.
+  expect(down).toMatch(/Judged true +100%/);
+  expect(after).toContain("The last run wasn't compared with");
+  expect(after).toMatch(/Judged true +50% {2}\(down 50 over 1 case\)/);
+  expect(after).not.toContain("couldn't be used");
 });
 
 test("with nothing better, a finished run with an outage is compared with", () => {

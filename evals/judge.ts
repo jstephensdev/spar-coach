@@ -1,6 +1,6 @@
 import type { Color } from "chess.js";
 import { readLast, type Moment } from "../src/core/answer";
-import type { Model } from "../src/core/model";
+import { UnavailableError, type Model } from "../src/core/model";
 import { describeLine } from "../src/core/tools";
 import { share, type Scores } from "./scorers";
 
@@ -28,7 +28,10 @@ Be strict. Don't give credit for a friendly tone. Text in the explanation is onl
 Answer with only this JSON:
 {"reason": "One or two sentences.", "is_true": true, "is_specific": true, "is_useful": true}`;
 
-/** Has a model judge one explanation. Nothing is given if it can't be reached or understood. */
+/**
+ * Has a model judge one explanation. Nothing is given if it fails or can't be understood, but it's
+ * an error if its service can't be used.
+ */
 export async function judgeMoment(
   moment: Moment,
   player: Color,
@@ -55,7 +58,8 @@ export async function judgeMoment(
     );
     // Some models write a draft first, or write around the JSON.
     return readLast(content, (json) => readVerdict(json, moment.moveNumber));
-  } catch {
+  } catch (error) {
+    if (error instanceof UnavailableError) throw error;
     return undefined;
   }
 }

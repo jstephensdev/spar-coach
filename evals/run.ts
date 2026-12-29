@@ -3,6 +3,7 @@ import { createStockfish } from "../src/core/stockfish";
 import { createStockfishPool } from "../src/core/stockfishPool";
 import { connect } from "../src/server/connection";
 import { GAMES, TURNS } from "./dataset";
+import { messageOf } from "./errors";
 import { runEvals } from "./evals";
 
 /** compose.yaml makes it the project's own folder, which git ignores. */
@@ -34,6 +35,6 @@ async function main() {
 }
 
 main().catch((error: unknown) => {
-  console.error(error instanceof Error ? error.message : error);
+  console.error(messageOf(error));
   process.exitCode = 1;
 });

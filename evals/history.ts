@@ -18,7 +18,8 @@ export type Run = {
 
 /**
  * The run to compare with, if there is one, and how many later ones were passed over. That's the
- * latest that finished with the model's service working throughout, or else the latest finished.
+ * latest that finished with the coach's and the judge's services working throughout, or else the
+ * latest finished.
  */
 export function readLastRun(folder: string): { last?: Run; skipped: number } {
   let names: string[];
@@ -33,13 +34,16 @@ export function readLastRun(folder: string): { last?: Run; skipped: number } {
   for (const [skipped, name] of files.reverse().entries()) {
     const run = readRun(folder, name);
     if (!run?.isFinished) continue;
-    if (!run.cases.some(({ responses }) => responses.some(({ isOutage }) => isOutage))) {
+    if (!run.cases.some(hadOutage)) {
       return { last: run, skipped };
     }
     fallback ??= { last: run, skipped };
   }
   return fallback ?? { skipped: files.length };
 }
+
+const hadOutage = ({ responses, judgeOutage }: CaseResult) =>
+  !!judgeOutage || responses.some(({ isOutage }) => isOutage);
 
 function readRun(folder: string, name: string): Run | undefined {
   try {
@@ -116,7 +120,9 @@ export function describeRun(run: Run, last?: Run, skipped = 0): string {
     lines.push("", `Slowest response: ${(Math.max(...times) / 1000).toFixed(1)} seconds`);
   }
   const unjudged = run.cases.reduce((sum, one) => sum + (one.unjudged ?? 0), 0);
-  if (unjudged) lines.push(`Explanations the judge gave no usable answer about: ${unjudged}`);
+  if (unjudged) lines.push(`Explanations with no usable answer from the judge: ${unjudged}`);
+  const outage = run.cases.find(({ judgeOutage }) => judgeOutage)?.judgeOutage;
+  if (outage) lines.push(`The judge's service couldn't be used for some of them: ${outage}`);
   return lines.join("\n");
 }
 

@@ -82,7 +82,7 @@ test("AGENT-03: a call and its result are sent back the way the service writes t
   await createModel(SETTINGS).chat([
     ...HELLO,
     { role: "assistant", content: "", toolCalls: [{ id: "c1", name: "look", arguments: "{}" }] },
-    { role: "tool", toolCallId: "c1", content: "Nothing there" },
+    { role: "tool", toolCallId: "c1", content: "Nothing there", failedBy: "model" },
     { role: "assistant", content: "I see" },
   ]);
 

@@ -12,7 +12,10 @@ export type Reply = { content: string; toolCalls: ToolCall[] };
 export type Message =
   | { role: "system" | "user"; content: string }
   | ({ role: "assistant" } & Pick<Reply, "content"> & Partial<Reply>)
-  | { role: "tool"; toolCallId: string; content: string };
+  | { role: "tool"; toolCallId: string; content: string; failedBy?: FailedBy };
+
+/** What made a tool call fail. The model is told in words, so this isn't sent to it. */
+export type FailedBy = "model" | "stockfish";
 
 export type Model = {
   /**

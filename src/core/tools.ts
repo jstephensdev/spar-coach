@@ -2,7 +2,7 @@ import { Chess, type Color } from "chess.js";
 import { outcomeOf, type FinishedGame } from "./backup";
 import { describePosition } from "./describePosition";
 import { CLOSE_DEPTH, toReadable } from "./mistakeFinder";
-import type { Tool, ToolCall } from "./model";
+import type { FailedBy, Tool, ToolCall } from "./model";
 import type { Results } from "./results";
 import type { Line, Stockfish } from "./stockfish";
 import { describeOutcome, describeScore, describeTime, DIFFICULTIES } from "./words";
@@ -12,24 +12,39 @@ export type ToolResult = {
   text: string;
   /** Whether this used up one of the positions it can ask about (AGENT-07). */
   askedStockfish: boolean;
+  /** Missing if it worked. */
+  failedBy?: FailedBy;
 };
 
 export type Tools = {
   list: Tool[];
   run: (call: ToolCall) => Promise<ToolResult>;
+  /** Whether it can ask about any more positions. */
+  hasPositionsLeft: () => boolean;
 };
+
+/** Kept low so that a review is quick (AGENT-04). */
+export const MAX_POSITIONS = 4;
 
 /** How many of the moves that follow the model is shown, so that results stay short. */
 const MOVES_SHOWN = 7;
 
 /** The model's only two tools, for the chosen game (AGENT-02). */
 export function createTools(game: FinishedGame, stockfish: Stockfish, results: Results): Tools {
+  let positions = 0;
+  const hasPositionsLeft = () => positions < MAX_POSITIONS;
   return {
     list: [GET_GAME, ANALYZE_POSITION],
+    hasPositionsLeft,
     async run(call) {
       if (call.name === GET_GAME.name) return withoutStockfish(describeGame(game));
       if (call.name === ANALYZE_POSITION.name) {
-        return analyzePosition(call.arguments, game, stockfish, results);
+        if (!hasPositionsLeft()) {
+          return failed(`you've asked about all ${MAX_POSITIONS} positions you can.`);
+        }
+        const result = await analyzePosition(call.arguments, game, stockfish, results);
+        if (result.askedStockfish) positions++;
+        return result;
       }
       return failed(
         `there's no tool called ${call.name}. Use ${GET_GAME.name} or ${ANALYZE_POSITION.name}.`,
@@ -45,7 +60,7 @@ const GET_GAME: Tool = {
   parameters: { type: "object", properties: {} },
 };
 
-export const ANALYZE_POSITION: Tool = {
+const ANALYZE_POSITION: Tool = {
   name: "analyze_position",
   description:
     "Asks Stockfish about a position in the game, or one that other moves would have led to. Gives a result ID, a description of the position, and the best three moves with their scores and the moves that could follow.",
@@ -68,7 +83,10 @@ export const ANALYZE_POSITION: Tool = {
 };
 
 const withoutStockfish = (text: string): ToolResult => ({ text, askedStockfish: false });
-const failed = (problem: string) => withoutStockfish(`Error: ${problem}`);
+const failed = (problem: string): ToolResult => ({
+  ...withoutStockfish(`Error: ${problem}`),
+  failedBy: "model",
+});
 
 async function analyzePosition(
   args: string,
@@ -122,7 +140,7 @@ async function analyzePosition(
   } catch {
     const text =
       "Error: Stockfish couldn't analyze that position. Try again, or use what you have.";
-    return { text, askedStockfish: true };
+    return { text, askedStockfish: true, failedBy: "stockfish" };
   }
   const lines = found.map((line) => toReadable(chess, line));
   const id = results.save({ after: history.map((move) => move.san), lines });

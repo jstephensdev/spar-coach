@@ -3,6 +3,7 @@ import type { Model } from "../src/core/model";
 import { createResults } from "../src/core/results";
 import type { Stockfish } from "../src/core/stockfish";
 import type { GameCase, TurnCase } from "./dataset";
+import { messageOf } from "./errors";
 import { judgeGame, runGame, runTurn, unscored, type CaseResult } from "./executors";
 import { describeRun, readLastRun, saveRun, type Run } from "./history";
 
@@ -33,7 +34,7 @@ export async function runEvals(
     try {
       return `Saved in ${saveRun(folder, run)}`;
     } catch (error) {
-      return `These scores couldn't be saved: ${describe(error)}`;
+      return `These scores couldn't be saved: ${messageOf(error)}`;
     }
   }
 
@@ -44,7 +45,7 @@ export async function runEvals(
     try {
       cases.push(await made);
     } catch (error) {
-      cases.push(unscored(id, kind, describe(error)));
+      cases.push(unscored(id, kind, messageOf(error)));
     }
     save();
   }
@@ -76,5 +77,3 @@ export async function runEvals(
   const saved = save();
   return `${describeRun(run, last, skipped)}\n\n${saved}`;
 }
-
-const describe = (error: unknown) => (error instanceof Error ? error.message : String(error));
