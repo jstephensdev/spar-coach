@@ -206,10 +206,34 @@ mockups/           kept locally, ignored by git
 
 - `core/` contains no React and doesn't depend on `server/` or `web/`.
 - **Tests come first.** For each criterion in the spec: write a test and watch it fail, write the simplest code that passes, then tidy up. A bug starts with a test that reproduces it.
-- **Everything runs in Docker,** including all tests, before anything is pushed. Changes that only touch docs can skip the tests. `docker compose run --rm --build test` runs the checks and unit tests, and `docker compose run --rm --build e2e` runs the browser tests.
+- **Everything runs in Docker,** including all tests, before anything is pushed. Changes that only touch docs can skip the tests. The commands are [below](#docker-commands).
 - **Credits:** `public/credits.html` names the Stockfish.js version, so it changes when Stockfish.js is upgraded. The license texts are copied in by the build and aren't committed.
 - **Tools:** Vitest and Testing Library for unit and page tests, Playwright and axe-core for the whole app, and ESLint, Prettier and strict type-checking for the code.
 - **Automated tests use prepared model replies,** so they're quick and give the same result each time. Real answers are checked by the evals and by reading them, as in [Judging the coaching](#judging-the-coaching).
+
+### Docker commands
+
+The scripts in `package.json` are run through these, not directly on the computer.
+
+| Task | Command |
+|---|---|
+| Start the coach, or update it after a code change | `docker compose up -d --build coach` |
+| Restart it after changing only `.env` | `docker compose up -d coach` |
+| Stop it and remove its container | `docker compose down` |
+| Checks and unit tests | `docker compose run --rm --build test` |
+| One test file | `docker compose run --rm --build test npx vitest run tests/unit/core/agent.test.ts` |
+| Rerun unit tests as files change | `docker compose run --rm --build test npm run test:watch` |
+| Apply formatting | `docker compose run --rm --build test npm run format` |
+| Add a package | `docker compose run --rm --build test npm install --save-exact <package>`, with `--save-dev` if only development needs it |
+| Build the browser tests and their coach | `docker compose build e2e-coach e2e` |
+| Browser tests | `docker compose run --rm e2e` |
+| Remove the browser tests' coach | `docker compose rm -sf e2e-coach` |
+| Evals | `docker compose run --rm --build evals` |
+
+- **Browser tests take all three commands, in that order.** If the build fails, stop there: the tests would run on the old images, and could pass without testing the new code. `--rm` removes only the test container, so the coach they use is removed separately.
+- **`test` and `evals` work on the project folder itself,** so formatting and new packages change the real files. The evals also write their build to `dist/evals/`, which git ignores. On Linux with Docker Engine, new files they create belong to root.
+- **Upgrading Playwright** takes two steps. First run `docker compose run --rm --build test npm install --save-dev --save-exact @playwright/test@<version>`, which updates `package.json` and `package-lock.json` together. Then change the image tag in the `Dockerfile` to the same version. Don't edit the version in `package.json` by hand, as every build fails if the lockfile doesn't match.
+- **Only these commands are used,** along with `docker compose logs coach` and others that only read. If a task needs something else, it's agreed first, and added here if it will be needed again.
 
 ## Build order
 
