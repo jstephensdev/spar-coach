@@ -230,11 +230,10 @@ The scripts in `package.json` are run through these, not directly on the compute
 | Remove the browser tests' coach | `docker compose rm -sf e2e-coach` |
 | Evals | `docker compose run --rm --build evals` |
 
-- **Browser tests take all three commands, in that order.** Building both images means the tests can't run against an old coach. `--rm` removes only the test container, so the coach they use is removed separately.
+- **Browser tests take all three commands, in that order.** If the build fails, stop there: the tests would run on the old images, and could pass without testing the new code. `--rm` removes only the test container, so the coach they use is removed separately.
 - **`test` and `evals` work on the project folder itself,** so formatting and new packages change the real files. The evals also write their build to `dist/evals/`, which git ignores. On Linux with Docker Engine, new files they create belong to root.
-- **Upgrading Playwright** means changing its version in `package.json` and the image tag in the `Dockerfile` together.
-- **Experiments use temporary names.** Containers, images and Compose projects made outside these commands start with `spar-coach-tmp-`, and are removed when the experiment ends. They never use `private/`.
-- **Cleaning up stays within this project.** `docker compose --profile tools down --rmi local` removes its containers, network and images, which the commands above build again. Saved reviews and scores are ordinary files, so they're kept. Don't use `docker system prune`, `docker image prune` or `docker volume prune`, as they also affect other projects on the same computer.
+- **Upgrading Playwright** takes two steps. First run `docker compose run --rm --build test npm install --save-dev --save-exact @playwright/test@<version>`, which updates `package.json` and `package-lock.json` together. Then change the image tag in the `Dockerfile` to the same version. Don't edit the version in `package.json` by hand, as every build fails if the lockfile doesn't match.
+- **Only these commands are used,** along with `docker compose logs coach` and others that only read. If a task needs something else, it's agreed first, and added here if it will be needed again.
 
 ## Build order
 

@@ -124,10 +124,15 @@ The checks and unit tests:
 docker compose run --rm --build test
 ```
 
-The browser tests, which download an image of about 2.5 GB the first time:
+For the browser tests, first build them and the coach they use. This downloads an image of about 2.5 GB the first time:
 
 ```bash
 docker compose build e2e-coach e2e
+```
+
+Only if that succeeds, run them. After a failed build, they would test the old code:
+
+```bash
 docker compose run --rm e2e
 ```
 
