@@ -188,21 +188,7 @@ Poor answers are fixed by changing the facts or instructions the model is given,
 
 ## Working on the code
 
-The coach follows Spar's way of working.
-
-```text
-src/
-  core/      backup, Stockfish, mistake finder, agent, answer checks
-  server/    connects the page to core, saves reviews
-  web/       React page
-tests/
-  unit/      core, server and page parts
-  e2e/       the whole app in a browser
-evals/       scores a real model on made-up games
-private/reviews/   saved reviews, ignored by git
-private/evals/     saved scores, ignored by git
-mockups/           kept locally, ignored by git
-```
+The coach follows Spar's way of working. The folders are listed in the [README](README.md#project-structure).
 
 - `core/` contains no React and doesn't depend on `server/` or `web/`.
 - **Tests come first.** For each criterion in the spec: write a test and watch it fail, write the simplest code that passes, then tidy up. A bug starts with a test that reproduces it.

@@ -114,6 +114,22 @@ What the coach does is written as numbered criteria, and tests name the ones the
 | Testing | Vitest, Testing Library, Playwright, axe-core |
 | Containers | Docker |
 
+## Project structure
+
+```text
+src/
+  core/      backup, Stockfish, mistake finder, agent, answer checks
+  server/    connects the page to core, saves reviews
+  web/       React page
+tests/
+  unit/      core, server and page parts
+  e2e/       the whole app in a browser
+evals/       scores a real model on made-up games
+private/reviews/   saved reviews, ignored by git
+private/evals/     saved scores, ignored by git
+mockups/           kept locally, ignored by git
+```
+
 ## Running the tests
 
 They run in Docker too, and use made-up games and prepared replies instead of a real model.
