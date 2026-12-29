@@ -1,0 +1,59 @@
+import { ANSWER_NOW } from "../src/core/agent";
+import type { Model, Reply } from "../src/core/model";
+
+/** One response from the model, or its failure to give one. */
+export type Response = {
+  ms: number;
+  canUseTools: boolean;
+  /** Whether it was asked to fix its answer (CHECK-04). */
+  isFix: boolean;
+  /** What the tools it had just used gave back. */
+  toolResults: string[];
+  /** Missing if the model failed or ran out of time. */
+  reply?: Reply;
+  /** Why there's no reply, if the service failed. Running out of time is the model's doing. */
+  failure?: string;
+};
+
+/** The same model, with what it's told and its responses, which grow as it's used. */
+export function record(model: Model) {
+  const responses: Response[] = [];
+  /** The facts it was given: the coach's first message, then what its tools found. */
+  const facts: string[] = [];
+  const recorder: Model = {
+    async chat(messages, options) {
+      const lastReply = messages.findLastIndex(({ role }) => role === "assistant");
+      const response: Response = {
+        ms: 0,
+        canUseTools: options?.canUseTools ?? true,
+        // The coach writes to the model twice at most: at the start, and to have a fix made.
+        isFix: lastReply >= 0 && messages.at(-1)!.role === "user",
+        toolResults: messages
+          .slice(lastReply + 1)
+          .filter(({ role }) => role === "tool")
+          .map(({ content }) => content),
+      };
+      if (!responses.length) facts.push(messages.at(-1)!.content);
+      facts.push(
+        ...response.toolResults
+          .filter((result) => !result.startsWith("Error:"))
+          // The coach adds this to the last result. It isn't a fact, and the judge would obey it.
+          .map((result) => result.replace(ANSWER_NOW, "").trimEnd()),
+      );
+      responses.push(response);
+      const start = performance.now();
+      try {
+        response.reply = await model.chat(messages, options);
+        return response.reply;
+      } catch (error) {
+        if (!options?.signal?.aborted) {
+          response.failure = error instanceof Error ? error.message : String(error);
+        }
+        throw error;
+      } finally {
+        response.ms = Math.round(performance.now() - start);
+      }
+    },
+  };
+  return { model: recorder, responses, facts };
+}

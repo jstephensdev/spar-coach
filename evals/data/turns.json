@@ -1,0 +1,50 @@
+[
+  {
+    "id": "answer-one-mistake",
+    "about": "One mistake, with the mate it missed already in the facts, so there's nothing to look up.",
+    "game": "missed-mate",
+    "expected": "answer"
+  },
+  {
+    "id": "answer-from-facts",
+    "about": "The facts show how the queen is lost, and it's told that they're enough.",
+    "game": "protected-pawn",
+    "ask": "You have everything you need. Answer now.",
+    "expected": "answer"
+  },
+  {
+    "id": "answer-without-tools",
+    "about": "The tools are listed but turned off, as on the coach's last turn.",
+    "game": "queen-for-a-pawn",
+    "canUseTools": false,
+    "expected": "answer"
+  },
+  {
+    "id": "ask-for-the-game",
+    "about": "Only one tool has the whole game.",
+    "game": "wrong-king-move",
+    "ask": "Before you answer, look at all the moves of the game.",
+    "expected": { "tool": "get_game" }
+  },
+  {
+    "id": "ask-about-a-position",
+    "about": "A position in the game that isn't one of the mistakes.",
+    "game": "false-pin",
+    "ask": "Before you answer, ask Stockfish about the position before my move 3.",
+    "expected": { "tool": "analyze_position", "moveNumber": 3 }
+  },
+  {
+    "id": "ask-about-a-move",
+    "about": "One move to try, which goes in the list of moves.",
+    "game": "queen-for-a-pawn",
+    "ask": "Before you answer, ask Stockfish what happens if I play Nf3 on move 3.",
+    "expected": { "tool": "analyze_position", "moveNumber": 3, "moves": ["Nf3"] }
+  },
+  {
+    "id": "ask-about-two-moves",
+    "about": "Two moves in a row, the player's and then the bot's.",
+    "game": "greedy-knight",
+    "ask": "Before you answer, ask Stockfish about the position if I play Nxd4 on move 4 and the bot replies exd4.",
+    "expected": { "tool": "analyze_position", "moveNumber": 4, "moves": ["Nxd4", "exd4"] }
+  }
+]

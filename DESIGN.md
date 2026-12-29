@@ -147,7 +147,7 @@ These limits and the search depth are starting points, to be adjusted while buil
 4. The score shown comes from the saved result, not from the model's text.
 5. If a check fails, the agent gets one chance to fix it. After that, the moment is left out.
 
-This confirms the recommended move and its scores. It doesn't check the explanation, including any other moves it mentions. Explanations are checked by reading them, below.
+This confirms the recommended move and its scores. It doesn't check the explanation, including any other moves it mentions. Explanations are checked by the evals and by reading them, below.
 
 ## Privacy
 
@@ -158,7 +158,27 @@ This confirms the recommended move and its scores. It doesn't check the explanat
 
 ## Judging the coaching
 
-The coach is run on a few real games, and each answer is read against the board:
+The unit tests show that the code handles whatever a model says. They can't show whether a real model's answers are any good. That's checked in two ways: evals score the answers automatically, and a person reads some of them.
+
+### Evals
+
+`docker compose run --rm --build evals` runs the model in `.env` on made-up games. It isn't part of the tests, as it needs a real model and its scores vary.
+
+| Part | What it does |
+|---|---|
+| Games | Ten made-up games in `evals/data/games.json`, such as a missed mate, a queen given away and a mistake made when short of time. Each lists the mistakes a good answer explains. A test checks that Stockfish finds them |
+| Single turns | One response at a time: does the model answer when it has the facts or can't use tools, and make the right call when it's asked to look something up? The coach's own instructions never ask for a tool, so these cases add a sentence that does |
+| Whole games | The coach's real code, from the game to the checked answer. It scores how often answers pass the checks the first time and in the end, how many moments are kept, whether the key mistakes are explained, whether tool calls work, and how many responses take under 10 seconds |
+| Judge | A model marks each explanation as true, specific and useful, or not, from everything the coach was told. It starts once all the games are coached, so that loading it doesn't slow the coach down. `JUDGE_URL`, `JUDGE_NAME` and `JUDGE_KEY` choose another model for this. Otherwise the model judges its own, which is less reliable |
+| Scores | Each run is saved in `private/evals/`, with everything the model wrote, and compared with the last one, over the cases that have a score in both. A case where Stockfish or the model's service fails is listed, but not scored. Nothing is sent to an outside service, except to the models in the settings |
+
+To improve the coaching, change one thing, such as the instructions, and run the evals again. Keep the change only if the scores are better. With so few cases, a small change can be chance, so run them more than once before deciding.
+
+A game or turn that's changed needs a new ID, as scores are compared by ID.
+
+### Reading the coaching
+
+The judge is a model too, and can be wrong about chess. So the coach is also run on a few real games, and each answer is read against the board:
 
 - Are these the mistakes that mattered?
 - Is each reason true in that position?
@@ -178,7 +198,9 @@ src/
 tests/
   unit/      core, server and page parts
   e2e/       the whole app in a browser
+evals/       scores a real model on made-up games
 private/reviews/   saved reviews, ignored by git
+private/evals/     saved scores, ignored by git
 mockups/           kept locally, ignored by git
 ```
 
@@ -187,7 +209,7 @@ mockups/           kept locally, ignored by git
 - **Everything runs in Docker,** including all tests, before anything is pushed. Changes that only touch docs can skip the tests. `docker compose run --rm --build test` runs the checks and unit tests, and `docker compose run --rm --build e2e` runs the browser tests.
 - **Credits:** `public/credits.html` names the Stockfish.js version, so it changes when Stockfish.js is upgraded. The license texts are copied in by the build and aren't committed.
 - **Tools:** Vitest and Testing Library for unit and page tests, Playwright and axe-core for the whole app, and ESLint, Prettier and strict type-checking for the code.
-- **Automated tests use prepared model replies,** so they're quick and give the same result each time. Real answers are checked by reading them, as in [Judging the coaching](#judging-the-coaching).
+- **Automated tests use prepared model replies,** so they're quick and give the same result each time. Real answers are checked by the evals and by reading them, as in [Judging the coaching](#judging-the-coaching).
 
 ## Build order
 
@@ -203,7 +225,8 @@ One version, built in this order. Everything the agent needs around it comes fir
 | 6 | Answer checks | Code decides whether each key moment in an answer passes |
 | 7 | Agent | The model picks the key mistakes and explains them. The explanations are shown with Stockfish's mistakes, and saved in the review. Tested with prepared replies |
 | 8 | Model connection | A real game is coached through LM Studio, and the coach still works with no model connected |
-| 9 | Read the coaching on real games | The answers hold up against [the questions above](#judging-the-coaching) |
+| 9 | Evals | A real model has been scored, which gives later changes something to be compared with |
+| 10 | Read the coaching on real games | The answers hold up against [the questions above](#reading-the-coaching) |
 
 Behavior is in the [spec](docs/spec.md), as numbered criteria.
 

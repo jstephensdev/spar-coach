@@ -91,15 +91,21 @@ export function checkAnswer(
  * The list of moments, or nothing if there isn't one. Anything written around the answer is
  * ignored. If there's more than one answer, such as a draft first, the last one counts.
  */
-function readMoments(text: string): unknown[] | undefined {
-  let found: unknown[] | undefined;
+const readMoments = (text: string) => readLast(text, momentsIn);
+
+/** The last JSON object in the text that `read` can use, as `read` gives it. */
+export function readLast<Found>(
+  text: string,
+  read: (json: string) => Found | undefined,
+): Found | undefined {
+  let found: Found | undefined;
   let start = text.indexOf("{");
   while (start >= 0) {
     const json = objectAt(text, start);
-    const moments = json && momentsIn(json);
-    if (moments) found = moments;
+    const value = json ? read(json) : undefined;
+    if (value !== undefined) found = value;
     // An answer is skipped as a whole. Anything else may still have one inside or after it.
-    start = text.indexOf("{", moments ? start + json.length : start + 1);
+    start = text.indexOf("{", json && value !== undefined ? start + json.length : start + 1);
   }
   return found;
 }

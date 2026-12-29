@@ -10,8 +10,17 @@ import { describeOutcome, describeTime } from "./words";
 
 /** How a run ended. */
 export type Coaching =
-  /** The key mistakes, explained, and how many were left out (CHECK-05). */
-  | { kind: "explained"; mistakes: Mistake[]; moments: Moment[]; leftOut: number }
+  /**
+   * The key mistakes, explained, and how many were left out (CHECK-05). `problems` is what was
+   * still wrong with the answer they came from, which only the evals use.
+   */
+  | {
+      kind: "explained";
+      mistakes: Mistake[];
+      moments: Moment[];
+      leftOut: number;
+      problems: string[];
+    }
   /** Only what Stockfish found (PAGE-11). */
   | ({ kind: "unexplained" } & Fallback)
   | { kind: "no-mistakes" };
@@ -39,7 +48,8 @@ Use only moves and facts you were given or got from Stockfish. If you want to te
 
 ${ANSWER_FORMAT}`;
 
-const ANSWER_NOW = "You can't use any more tools. Write your answer now, from what you have.";
+export const ANSWER_NOW =
+  "You can't use any more tools. Write your answer now, from what you have.";
 
 /**
  * Finds a game's biggest mistakes, and has the model explain the ones with the most useful
@@ -62,9 +72,11 @@ export async function coachGame(
     const played = inOrder(mistakes);
     try {
       const run = { stockfish, model, results, time };
-      const { moments, leftOut } = await explain(game, mistakes, run);
+      const { moments, leftOut, problems } = await explain(game, mistakes, run);
       pageClosed?.throwIfAborted();
-      if (moments.length) return { kind: "explained", mistakes: played, moments, leftOut };
+      if (moments.length) {
+        return { kind: "explained", mistakes: played, moments, leftOut, problems };
+      }
       return { kind: "unexplained", ...createFallback(mistakes, "failed-checks") };
     } catch (error) {
       pageClosed?.throwIfAborted();
@@ -108,10 +120,7 @@ type Run = { stockfish: Stockfish; model: Model; results: Results; time: Timer }
  */
 async function explain(game: FinishedGame, mistakes: Mistake[], run: Run) {
   const { stockfish, model, results, time } = run;
-  const messages: Message[] = [
-    { role: "system", content: INSTRUCTIONS },
-    { role: "user", content: describeMistakes(game, mistakes, results) },
-  ];
+  const messages = firstMessages(game, mistakes, results);
   const check = ({ content }: Reply) => checkAnswer(content, mistakes, results, game.playerColor);
 
   const tools = createTools(game, stockfish, results);
@@ -179,6 +188,18 @@ async function askUntilAnswered(
     }
   }
   return model.chat(messages, { tools: tools.list, canUseTools: false, signal });
+}
+
+/** What the model is sent first. The evals use it too, so that they test the same words. */
+export function firstMessages(
+  game: FinishedGame,
+  mistakes: Mistake[],
+  results: Results,
+): Message[] {
+  return [
+    { role: "system", content: INSTRUCTIONS },
+    { role: "user", content: describeMistakes(game, mistakes, results) },
+  ];
 }
 
 /** The mistake finder's list, biggest first, with the facts about each (AGENT-01). */

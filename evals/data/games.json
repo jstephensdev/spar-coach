@@ -1,0 +1,87 @@
+[
+  {
+    "id": "missed-mate",
+    "about": "The player misses a mate in one, then wins anyway. There's only one mistake to explain.",
+    "playerColor": "w",
+    "moves": "e4 e5 Bc4 Nc6 Qh5 Nf6 Qf3 Ng8 Qxf7#",
+    "secondsLeft": [600, 560],
+    "keyMoves": [4]
+  },
+  {
+    "id": "queen-for-a-pawn",
+    "about": "The player takes a protected pawn with the queen, then leaves a rook where a bishop can take it.",
+    "playerColor": "w",
+    "moves": "e4 e5 Qh5 Nc6 Qxe5+ Nxe5 d4 Ng6 Nf3 d5 h4 dxe4 Rh3 Bxh3",
+    "secondsLeft": [600, 330],
+    "ended": "resignation",
+    "keyMoves": [3]
+  },
+  {
+    "id": "greedy-knight",
+    "about": "The player falls into a trap by taking pawns instead of developing, and is mated.",
+    "playerColor": "w",
+    "moves": "e4 e5 Nf3 Nc6 Bc4 Nd4 Nxe5 Qg5 Nxf7 Qxg2 Rf1 Qxe4+ Be2 Nf3#",
+    "secondsLeft": [600, 480],
+    "keyMoves": [5]
+  },
+  {
+    "id": "protected-pawn",
+    "about": "A sound opening, then one move that gives away the queen.",
+    "playerColor": "w",
+    "moves": "e4 e5 Nf3 Nc6 Bb5 a6 Ba4 Nf6 O-O Nxe4 d4 b5 Bb3 d5 dxe5 Be6 Qxd5 Bxd5",
+    "secondsLeft": [600, 420],
+    "ended": "resignation",
+    "keyMoves": [9]
+  },
+  {
+    "id": "time-trouble",
+    "about": "The player has Black, and gives away the queen with seconds left before losing on time.",
+    "playerColor": "b",
+    "moves": "e4 c5 Nf3 d6 d4 cxd4 Nxd4 Nf6 Nc3 a6 Be2 e5 Nb3 Be7 O-O O-O Be3 Be6 f3 Nbd7 Qd2 Qb6 Bxb6",
+    "secondsLeft": [300, 9],
+    "ended": "timeout",
+    "keyMoves": [11]
+  },
+  {
+    "id": "wrong-king-move",
+    "about": "The player has Black, and answers a check by moving the king where it can be mated.",
+    "playerColor": "b",
+    "moves": "e4 e5 Nf3 Nc6 Bc4 Nf6 Ng5 d5 exd5 Nxd5 Nxf7 Kxf7 Qf3+ Kg8 Bxd5+ Qxd5 Qxd5+ Be6 Qxe6#",
+    "secondsLeft": [600, 300],
+    "keyMoves": [7]
+  },
+  {
+    "id": "weak-king",
+    "about": "The player opens the way to their own king and is mated on move two.",
+    "playerColor": "w",
+    "moves": "f3 e5 g4 Qh4#",
+    "secondsLeft": [600, 590],
+    "keyMoves": [2]
+  },
+  {
+    "id": "draw-when-winning",
+    "about": "The player wins a queen, then repeats moves until the game is a draw.",
+    "playerColor": "w",
+    "moves": "e4 e5 Nf3 Qh4 Nxh4 Nc6 Nf3 Nf6 Ng1 Ng8 Nf3 Nf6 Ng1 Ng8 Nf3",
+    "secondsLeft": [600, 500],
+    "keyMoves": [8]
+  },
+  {
+    "id": "missed-capture",
+    "about": "The bot gives away its queen, and the player doesn't take it.",
+    "playerColor": "w",
+    "moves": "e4 d5 exd5 Qxd5 Nc3 Qa5 d4 Qxc3+ Bd2 Qxd4 Nf3 Qe4+ Be2 Nc6 O-O Bg4 Ng5 Qxe2",
+    "secondsLeft": [600, 360],
+    "ended": "resignation",
+    "keyMoves": [5]
+  },
+  {
+    "id": "false-pin",
+    "about": "The player takes a pawn, thinking that the knight guarding it can't move.",
+    "playerColor": "w",
+    "moves": "d4 d5 c4 e6 Nc3 Nf6 Bg5 Nbd7 cxd5 exd5 Nxd5 Nxd5 Bxd8 Bb4+ Qd2 Bxd2+ Kxd2 Kxd8 e4 N5f6 e5 Ne4+ Ke3 Nb6",
+    "secondsLeft": [600, 330],
+    "ended": "resignation",
+    "keyMoves": [6]
+  }
+]
