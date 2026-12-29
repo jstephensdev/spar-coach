@@ -12,7 +12,10 @@ export type Reply = { content: string; toolCalls: ToolCall[] };
 export type Message =
   | { role: "system" | "user"; content: string }
   | ({ role: "assistant" } & Pick<Reply, "content"> & Partial<Reply>)
-  | { role: "tool"; toolCallId: string; content: string };
+  | { role: "tool"; toolCallId: string; content: string; failedBy?: FailedBy };
+
+/** What made a tool call fail. The model is told in words, so this isn't sent to it. */
+export type FailedBy = "model" | "stockfish";
 
 export type Model = {
   /**
@@ -25,6 +28,12 @@ export type Model = {
     options?: { tools?: readonly Tool[]; canUseTools?: boolean; signal?: AbortSignal },
   ) => Promise<Reply>;
 };
+
+/** The model's service can't be used just now, whatever it's asked. The evals tell this apart. */
+export class UnavailableError extends Error {}
+
+/** A key that's refused, a missing address, too many requests, or a service that's down. */
+const UNAVAILABLE = [401, 403, 404, 429, 502, 503, 504];
 
 /** Talks to a model through an OpenAI-style API. */
 export function createModel({ url, name, key }: ModelSettings): Model {
@@ -48,10 +57,13 @@ export function createModel({ url, name, key }: ModelSettings): Model {
         response = await fetch(address, { ...options, signal });
       } catch {
         signal?.throwIfAborted();
-        throw new Error("The AI model couldn't be reached");
+        throw new UnavailableError("The AI model couldn't be reached");
       }
       if (!response.ok) {
-        throw new Error(`The AI model's service gave an error (${response.status})`);
+        const problem = `The AI model's service gave an error (${response.status})`;
+        throw UNAVAILABLE.includes(response.status)
+          ? new UnavailableError(problem)
+          : new Error(problem);
       }
       let reply: Reply | undefined;
       try {

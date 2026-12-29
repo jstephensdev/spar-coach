@@ -31,6 +31,24 @@ services:
     command: npm run check
     profiles: [tools]
 
+  # Scores a real model on made-up games. It uses the model in .env, unlike the tests.
+  evals:
+    build:
+      context: .
+      target: dev
+    env_file:
+      - path: .env
+        required: false
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    init: true
+    # The scores are saved in private/evals.
+    volumes:
+      - .:/app
+      - /app/node_modules
+    command: npm run evals
+    profiles: [tools]
+
   # A coach for the browser tests only, so that they never touch your saved reviews.
   e2e-coach:
     build:

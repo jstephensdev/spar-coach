@@ -18,7 +18,8 @@ export default defineConfig(
     files: [
       "*.config.{js,ts}",
       "src/{core,server}/**/*.ts",
-      "tests/unit/{core,server}/**/*.ts",
+      "evals/**/*.ts",
+      "tests/unit/{core,server,evals}/**/*.ts",
       "tests/e2e/**/*.ts",
       "scripts/**/*.{mjs,ts}",
     ],

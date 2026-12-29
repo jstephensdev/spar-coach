@@ -126,9 +126,22 @@ The browser tests, which download an image of about 2.5 GB the first time:
 docker compose run --rm --build e2e
 ```
 
+## Scoring an AI model
+
+The evals run a real model on ten made-up games, and score its tool calls, answers, speed and explanations. They use the model in `.env`.
+
+**Load the model in LM Studio first.** Otherwise it may only load when the first case starts, and the wait counts against that case: over 10 seconds is marked as slow, and over 60 scores zero. Then run:
+
+```bash
+docker compose run --rm --build evals
+```
+
+The scores are saved in `private/evals/`, which git ignores, and compared with the last run. [DESIGN.md](DESIGN.md#evals) says what each part measures.
+
 ## What's next
 
 - [ ] **Try it with a real model:** each response should take under 10 seconds
+- [ ] **Run the evals with it:** the first scores are what later changes are compared with
 - [ ] **Read the coaching on real games:** check that the explanations are true, clear and useful, and improve the model's instructions if they aren't
 - [ ] **Try it on Linux and Windows:** it's set up for both, but has only been run on a Mac so far
 
