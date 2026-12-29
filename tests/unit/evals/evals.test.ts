@@ -1,12 +1,12 @@
-import { mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { GAMES, type TurnCase } from "../../../evals/dataset";
 import { runEvals } from "../../../evals/evals";
 import { judgeGame, runGame, runTurn } from "../../../evals/executors";
-import { describeRun, readLastRun, type Run } from "../../../evals/history";
-import type { Message, Model, Reply } from "../../../src/core/model";
+import { describeRun, readLastRun, saveRun, type Run } from "../../../evals/history";
+import { UnavailableError, type Message, type Model, type Reply } from "../../../src/core/model";
 import type { Stockfish } from "../../../src/core/stockfish";
 
 const GAME = GAMES.find(({ id }) => id === "queen-for-a-pawn")!;
@@ -123,13 +123,44 @@ test.each<[string, Reply]>([
 });
 
 test.each([
-  ["at once", [new Error("Stopped")]],
-  ["during the fix", [HALF, new Error("Stopped")]],
-])("a game where the service fails %s isn't scored or judged", async (_, replies) => {
+  ["at once", [new UnavailableError("Stopped")]],
+  ["during the fix", [HALF, new UnavailableError("Stopped")]],
+])("a game where the service can't be used %s isn't scored or judged", async (_, replies) => {
   const result = await coach(...replies);
 
   expect(result).toMatchObject({ scores: {}, problem: "Stopped" });
   expect(result.verdicts).toBeUndefined();
+});
+
+test("any other error counts against the model", async () => {
+  const { scores, problem } = await coach(new Error("Too long"));
+
+  expect(problem).toBeUndefined();
+  expect(scores).toMatchObject({ "Passed in the end": 0, "Under 10 seconds": 0 });
+});
+
+/** Finds nothing before the moves that aren't in `scores`. */
+const finds = (scores: Record<number, number>): Stockfish => ({
+  ...stockfish,
+  bestLines: async (moves, options) => {
+    const [line] = await stockfish.bestLines(moves, options);
+    return [{ ...line!, score: { centipawns: scores[moves.length] ?? 0 } }];
+  },
+});
+
+test.each([
+  ["a key mistake", { 12: 500 }],
+  ["every mistake", {}],
+])("if Stockfish misses %s, the model isn't scored for it", async (_, scores) => {
+  const { model, asked } = fakeModel(answer(moment(7, "A1")));
+  const problem = expect.stringContaining("didn't list the mistake on move 3") as string;
+
+  expect(await runTurn(turn({}), GAME, finds(scores), model)).toMatchObject({
+    scores: {},
+    problem,
+  });
+  expect(asked).toHaveLength(0);
+  expect(await runGame(GAME, finds(scores), model)).toMatchObject({ scores: {}, problem });
 });
 
 test("a model that runs out of time scores nothing, as that's its own doing", async () => {
@@ -290,6 +321,27 @@ test.each<[string, TurnCase["expected"], Reply, object]>([
   expect(result.scores).toMatchObject(scores);
 });
 
+test("a single turn: positions beyond the coach's limit aren't looked at, and count as failed", async () => {
+  const [call] = use("analyze_position", { move_number: 3 }).toolCalls;
+  const looked = vi.fn<Stockfish["bestLines"]>(stockfish.bestLines);
+  const searches = async (count: number) => {
+    looked.mockClear();
+    const reply = { content: "", toolCalls: Array.from({ length: count }, () => call!) };
+    const { scores } = await runTurn(
+      turn({ expected: NF3 }),
+      GAME,
+      { ...stockfish, bestLines: looked },
+      fakeModel(reply).model,
+    );
+    return { calls: looked.mock.calls.length, worked: scores["Tool calls that worked"] };
+  };
+  const without = await searches(0);
+
+  const eight = await searches(8);
+
+  expect(eight).toEqual({ calls: without.calls + 4, worked: 0.5 });
+});
+
 const run = (name: string, reply: Reply | Error) =>
   runEvals(
     { games: [GAME], turns: [turn({})] },
@@ -311,15 +363,19 @@ test("a run is saved, and the next one is compared with it", async () => {
   expect(second).toMatch(/Passed in the end +100% {2}\(up 100 over 1 case\)/);
   expect(second).toMatch(/Judged true +100% {2}\(same over 1 case\)/);
   expect(readdirSync(folder)).toHaveLength(2);
-  expect(readLastRun(folder)).toMatchObject({
+  const { last } = readLastRun(folder);
+  expect(last).toMatchObject({
     model: "two",
+    isFinished: true,
     cases: [{ kind: "turn" }, { kind: "game", coaching: { kind: "explained" } }],
   });
-  expect(readLastRun(folder)!.instructions).toContain("chess coach");
+  expect(last!.instructions).toContain("chess coach");
 });
 
 test("if the model never replies, nothing is saved", async () => {
-  await expect(run("one", new Error("Stopped"))).rejects.toThrow("Every case failed");
+  for (const error of [new Error("Stopped"), new UnavailableError("Stopped")]) {
+    await expect(run("one", error)).rejects.toThrow("Every case failed");
+  }
   expect(readdirSync(folder)).toEqual([]);
 });
 
@@ -349,15 +405,15 @@ test("cases that fail are listed but not scored, and the rest are kept", async (
 
   expect(text).toContain("(1 of 3):\n  weak-king: Stockfish failed");
   expect(text).toMatch(/Passed in the end +100%/);
-  expect(readLastRun(folder)!.cases).toHaveLength(3);
+  expect(readLastRun(folder).last!.cases).toHaveLength(3);
   // All the coaching comes before any judging.
   expect(order).toEqual(["coach", "coach", "judge", "judge", "judge", "judge"]);
 });
 
 test("a damaged file isn't compared with", () => {
   writeFileSync(join(folder, "2026-01-01.json"), "{");
-  expect(readLastRun(folder)).toBeUndefined();
-  expect(readLastRun(join(folder, "missing"))).toBeUndefined();
+  expect(readLastRun(folder)).toEqual({ skipped: 1 });
+  expect(readLastRun(join(folder, "missing"))).toEqual({ skipped: 0 });
 });
 
 test("only cases in both runs are compared, and only scores from the same judge", () => {
@@ -366,6 +422,7 @@ test("only cases in both runs are compared, and only scores from the same judge"
     model: "one",
     judge,
     instructions: "",
+    isFinished: true,
     cases: cases.map(([id, score]) => ({
       id,
       kind: "game",
@@ -386,6 +443,7 @@ test("a case without a score in one run isn't compared for it", () => {
     model: "one",
     judge: "two",
     instructions: "",
+    isFinished: true,
     cases: scores.map((score, index) => ({
       id: `game-${index}`,
       kind: "game",
@@ -397,4 +455,92 @@ test("a case without a score in one run isn't compared for it", () => {
   const text = describeRun(made(1, null, null), made(1, 0, 0));
 
   expect(text).toMatch(/Judged true +100% {2}\(same over 1 case\)/);
+});
+
+const saved = (day: number, changes: Partial<Run> = {}): Run => ({
+  date: `2026-01-0${day}T00:00:00.000Z`,
+  model: "one",
+  judge: "two",
+  instructions: "",
+  isFinished: true,
+  cases: [],
+  ...changes,
+});
+const OUTAGE: Run["cases"] = [
+  {
+    id: "game",
+    kind: "game",
+    scores: {},
+    problem: "Stopped",
+    responses: [{ ms: 1, canUseTools: true, isFix: false, toolResults: [], isOutage: true }],
+  },
+];
+
+test("a run that was stopped or had an outage isn't compared with if an earlier one was fine", () => {
+  saveRun(folder, saved(1));
+  saveRun(folder, saved(2, { cases: OUTAGE }));
+  saveRun(folder, saved(3, { isFinished: false }));
+
+  const { last, skipped } = readLastRun(folder);
+
+  expect(last!.date).toBe(saved(1).date);
+  expect(skipped).toBe(2);
+  expect(describeRun(saved(4), last, skipped)).toContain("The last 2 runs weren't compared with");
+});
+
+test("with nothing better, a finished run with an outage is compared with", () => {
+  saveRun(folder, saved(1, { cases: OUTAGE }));
+  saveRun(folder, saved(2, { isFinished: false }));
+
+  expect(readLastRun(folder)).toMatchObject({ last: { date: saved(1).date }, skipped: 1 });
+});
+
+test("errors that count against the model are listed", async () => {
+  const models = {
+    coach: { name: "coach", model: fakeModel(GOOD, new Error("Too long")).model },
+    judge: { name: "judge", model: fakeModel(verdict(true)).model },
+  };
+  const cases = { games: [GAME, { ...GAME, id: "long" }], turns: [] };
+
+  const text = await runEvals(cases, { ...models, stockfish }, folder);
+
+  expect(text).toMatch(/Passed in the end +50%/);
+  expect(text).toContain("Errors that count against the model (1):\n  long: Too long");
+});
+
+test("what's done is saved along the way, so stopping a run loses little", async () => {
+  const seen: Pick<Run, "isFinished" | "cases">[] = [];
+  const watched = (reply: Reply): Model => ({
+    async chat() {
+      for (const name of readdirSync(folder)) {
+        seen.push(JSON.parse(readFileSync(join(folder, name), "utf8")) as Run);
+      }
+      return reply;
+    },
+  });
+  const models = {
+    coach: { name: "coach", model: watched(GOOD) },
+    judge: { name: "judge", model: watched(verdict(true)) },
+  };
+
+  await runEvals({ games: [GAME], turns: [turn({})] }, { ...models, stockfish }, folder);
+
+  // Before the game, and then before each of the judge's two verdicts.
+  expect(seen.map(({ cases }) => cases.length)).toEqual([1, 2, 2]);
+  expect(seen.every(({ isFinished }) => !isFinished)).toBe(true);
+  expect(readdirSync(folder)).toHaveLength(1);
+});
+
+test("if the scores can't be saved, they're still shown", async () => {
+  const file = join(folder, "file");
+  writeFileSync(file, "");
+  const models = {
+    coach: { name: "coach", model: fakeModel(GOOD).model },
+    judge: { name: "judge", model: fakeModel(verdict(true)).model },
+  };
+
+  const text = await runEvals({ games: [GAME], turns: [] }, { ...models, stockfish }, file);
+
+  expect(text).toMatch(/Passed in the end +100%/);
+  expect(text).toContain("These scores couldn't be saved:");
 });

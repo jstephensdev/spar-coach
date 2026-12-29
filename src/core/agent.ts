@@ -27,7 +27,7 @@ export type Coaching =
 
 /** Kept low so that a review is quick (AGENT-04). */
 const MAX_TURNS = 2;
-const MAX_POSITIONS = 4;
+export const MAX_POSITIONS = 4;
 /** From the start, including finding the mistakes (AGENT-06). */
 const TIME_MS = 60_000;
 
@@ -47,6 +47,8 @@ Speak to the player as "you". Be warm, honest and specific. Use plain words, and
 Use only moves and facts you were given or got from Stockfish. If you want to test an idea, ask Stockfish. If you're not sure, don't guess. You can use tools in ${MAX_TURNS} turns at most, and ask about ${MAX_POSITIONS} positions in all, so ask everything you need together.
 
 ${ANSWER_FORMAT}`;
+
+export const NO_MORE_POSITIONS = `Error: you've asked about all ${MAX_POSITIONS} positions you can.`;
 
 export const ANSWER_NOW =
   "You can't use any more tools. Write your answer now, from what you have.";
@@ -174,7 +176,7 @@ async function askUntilAnswered(
       signal.throwIfAborted();
       let content: string;
       if (call.name === ANALYZE_POSITION.name && positions === MAX_POSITIONS) {
-        content = `Error: you've asked about all ${MAX_POSITIONS} positions you can.`;
+        content = NO_MORE_POSITIONS;
       } else {
         const result = await tools.run(call);
         if (result.askedStockfish) positions++;

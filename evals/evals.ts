@@ -14,17 +14,39 @@ export async function runEvals(
   { coach, judge, stockfish }: { coach: Named; judge: Named; stockfish: Stockfish },
   folder: string,
 ): Promise<string> {
-  const last = readLastRun(folder);
+  const { last, skipped } = readLastRun(folder);
   const cases: CaseResult[] = [];
+  const run: Run = {
+    date: new Date().toISOString(),
+    model: coach.name,
+    judge: judge.name,
+    instructions: firstMessages(games[0]!.game, [], createResults())[0]!.content,
+    isFinished: false,
+    cases,
+  };
+  /** Scores from a model that was never there would spoil the next comparison. */
+  const isWorthSaving = () =>
+    cases.some(({ problem, responses }) => !problem && responses.some(({ reply }) => reply));
+  /** Done after every case, so that little is lost if the run is stopped. Says how it went. */
+  function save(): string {
+    if (!isWorthSaving()) return "Nothing to save yet";
+    try {
+      return `Saved in ${saveRun(folder, run)}`;
+    } catch (error) {
+      return `These scores couldn't be saved: ${describe(error)}`;
+    }
+  }
+
   const total = turns.length + games.length;
   /** If Stockfish fails, only this case is lost. */
-  async function add({ id }: { id: string }, kind: CaseResult["kind"], run: Promise<CaseResult>) {
+  async function add({ id }: { id: string }, kind: CaseResult["kind"], made: Promise<CaseResult>) {
     console.log(`${cases.length + 1} of ${total}: ${id}`);
     try {
-      cases.push(await run);
+      cases.push(await made);
     } catch (error) {
-      cases.push(unscored(id, kind, error instanceof Error ? error.message : String(error)));
+      cases.push(unscored(id, kind, describe(error)));
     }
+    save();
   }
 
   for (const turn of turns) {
@@ -35,9 +57,10 @@ export async function runEvals(
   for (const one of games) {
     await add(one, "game", runGame(one, stockfish, coach.model));
   }
-  const problem = cases.find((one) => one.problem)?.problem;
-  if (cases.every((one) => one.problem)) {
-    throw new Error(`Every case failed, so nothing was saved. The first one's problem: ${problem}`);
+  if (!isWorthSaving()) {
+    const failure = cases.flatMap(({ responses }) => responses).find((one) => one.failure)?.failure;
+    const why = cases.find(({ problem }) => problem)?.problem ?? failure ?? "It ran out of time";
+    throw new Error(`Every case failed, so nothing was saved. The first problem: ${why}`);
   }
 
   // Only once the coach is done, as a computer that can hold one model at a time has to load the
@@ -45,14 +68,13 @@ export async function runEvals(
   console.log("Judging the explanations");
   for (const [index, result] of cases.entries()) {
     const one = games.find(({ id }) => result.kind === "game" && id === result.id);
-    if (one) cases[index] = await judgeGame(result, one, judge.model);
+    if (!one) continue;
+    cases[index] = await judgeGame(result, one, judge.model);
+    save();
   }
-  const run: Run = {
-    date: new Date().toISOString(),
-    model: coach.name,
-    judge: judge.name,
-    instructions: firstMessages(games[0]!.game, [], createResults())[0]!.content,
-    cases,
-  };
-  return `${describeRun(run, last)}\n\nSaved in ${saveRun(folder, run)}`;
+  run.isFinished = true;
+  const saved = save();
+  return `${describeRun(run, last, skipped)}\n\n${saved}`;
 }
+
+const describe = (error: unknown) => (error instanceof Error ? error.message : String(error));

@@ -1,5 +1,5 @@
 import { ANSWER_NOW } from "../src/core/agent";
-import type { Model, Reply } from "../src/core/model";
+import { UnavailableError, type Model, type Reply } from "../src/core/model";
 
 /** One response from the model, or its failure to give one. */
 export type Response = {
@@ -11,8 +11,13 @@ export type Response = {
   toolResults: string[];
   /** Missing if the model failed or ran out of time. */
   reply?: Reply;
-  /** Why there's no reply, if the service failed. Running out of time is the model's doing. */
+  /** Why there's no reply, unless it ran out of time. */
   failure?: string;
+  /**
+   * Whether that's because the service couldn't be used, which isn't the model's doing. Any other
+   * error can be, such as being sent more than it can read.
+   */
+  isOutage?: boolean;
 };
 
 /** The same model, with what it's told and its responses, which grow as it's used. */
@@ -48,6 +53,7 @@ export function record(model: Model) {
       } catch (error) {
         if (!options?.signal?.aborted) {
           response.failure = error instanceof Error ? error.message : String(error);
+          response.isOutage = error instanceof UnavailableError;
         }
         throw error;
       } finally {

@@ -128,7 +128,9 @@ docker compose run --rm --build e2e
 
 ## Scoring an AI model
 
-The evals run a real model on ten made-up games, and score its tool calls, answers, speed and explanations. They use the model in `.env`:
+The evals run a real model on ten made-up games, and score its tool calls, answers, speed and explanations. They use the model in `.env`.
+
+**Load the model in LM Studio first.** Otherwise it may only load when the first case starts, and the wait counts against that case: over 10 seconds is marked as slow, and over 60 scores zero. Then run:
 
 ```bash
 docker compose run --rm --build evals

@@ -26,6 +26,12 @@ export type Model = {
   ) => Promise<Reply>;
 };
 
+/** The model's service can't be used just now, whatever it's asked. The evals tell this apart. */
+export class UnavailableError extends Error {}
+
+/** A key that's refused, a missing address, too many requests, or a service that's down. */
+const UNAVAILABLE = [401, 403, 404, 429, 502, 503, 504];
+
 /** Talks to a model through an OpenAI-style API. */
 export function createModel({ url, name, key }: ModelSettings): Model {
   const address = addressOf(url, "chat/completions");
@@ -48,10 +54,13 @@ export function createModel({ url, name, key }: ModelSettings): Model {
         response = await fetch(address, { ...options, signal });
       } catch {
         signal?.throwIfAborted();
-        throw new Error("The AI model couldn't be reached");
+        throw new UnavailableError("The AI model couldn't be reached");
       }
       if (!response.ok) {
-        throw new Error(`The AI model's service gave an error (${response.status})`);
+        const problem = `The AI model's service gave an error (${response.status})`;
+        throw UNAVAILABLE.includes(response.status)
+          ? new UnavailableError(problem)
+          : new Error(problem);
       }
       let reply: Reply | undefined;
       try {

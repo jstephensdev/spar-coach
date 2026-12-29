@@ -1,6 +1,6 @@
 import { inspect } from "node:util";
 import { afterEach, expect, test, vi } from "vitest";
-import { createModel, type Message, type Tool } from "../../../src/core/model";
+import { createModel, UnavailableError, type Message, type Tool } from "../../../src/core/model";
 
 const SETTINGS = { url: "http://model.test/v1", name: "some/model" };
 const HELLO: Message[] = [{ role: "user", content: "Hello" }];
@@ -186,6 +186,22 @@ test("PAGE-11: a service that isn't there is an error", async () => {
 
 /** Everything that printing or logging this error could show. */
 const everythingIn = (error: unknown) => inspect(error, { depth: null, showHidden: true });
+
+test.each([
+  [401, true],
+  [429, true],
+  [503, true],
+  [400, false],
+  [500, false],
+])("error %i means the service can't be used: %s", async (status, isUnavailable) => {
+  vi.stubGlobal("fetch", async () => new Response("{}", { status }));
+  const model = createModel({ url: "http://model.test/v1", name: "some/model" });
+
+  const error: unknown = await model.chat([]).catch((reason: unknown) => reason);
+
+  expect(error).toBeInstanceOf(Error);
+  expect(error instanceof UnavailableError).toBe(isUnavailable);
+});
 
 test("MODEL-03: the key isn't in the error when a service repeats it", async () => {
   serviceSays({ error: "Incorrect API key: top-secret" }, 401);
