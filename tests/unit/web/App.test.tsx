@@ -422,18 +422,104 @@ test("PAGE-01: a file dropped while it's working is ignored, and doesn't replace
 });
 
 test("PAGE-01, BACKUP-02: a dropped folder is refused, and isn't sent to the server", async () => {
-  const server = serverGives();
+  const server = serverGives(games);
   render(<App />);
+  await choose();
+  await heading("Which game do you want to look at?");
+  server.mockClear();
 
   drop([new File([], "backups")], ["Files"], true);
 
   const alert = await screen.findByRole("alert");
   expect(alert).toHaveTextContent("That's a folder, not a Spar backup");
-  expect(alert).toHaveTextContent("Nothing was loaded.");
+  expect(alert).toHaveTextContent("Open it and drag the backup file itself, or choose it here.");
   expect(server).not.toHaveBeenCalled();
+  // The screen stays as it was.
+  expect(await heading("Which game do you want to look at?")).toBeInTheDocument();
 });
 
-test("PAGE-01: dropping anything but a file is left to the browser", () => {
+test("PAGE-01: a link dropped in place of a file isn't opened, and the page says why", async () => {
+  const server = serverGives(games);
+  render(<App />);
+
+  expect(drop([], ["text/uri-list"])).toBe(true);
+
+  const alert = await screen.findByRole("alert");
+  expect(alert).toHaveTextContent("That's a link, not the file itself");
+  expect(alert).toHaveTextContent("Drag the file from Finder or File Explorer, or choose it here.");
+  expect(server).not.toHaveBeenCalled();
+  // The screen stays as it was.
+  expect(screen.getByText("Drop your backup here")).toBeInTheDocument();
+  expect(document.title).toBe("Spar Coach");
+
+  await userEvent.click(screen.getByRole("button", { name: "Close" }));
+  expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  expect(screen.getByRole("main")).toHaveFocus();
+});
+
+test("PAGE-01: the message about a link goes away when a backup is loaded", async () => {
+  serverGives(games);
+  render(<App />);
+  drop([], ["text/uri-list"]);
+  expect(await screen.findByRole("alert")).toBeInTheDocument();
+
+  drop([FILE]);
+
+  expect(await heading("Which game do you want to look at?")).toBeInTheDocument();
+  expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+});
+
+test("PAGE-01: the message about a folder goes away on another screen", async () => {
+  serverGives(games, reviewed(mistake(2)));
+  render(<App />);
+  await choose();
+  await heading("Which game do you want to look at?");
+  const dropFolder = async () => {
+    drop([new File([], "backups")], ["Files"], true);
+    expect(await screen.findByRole("alert")).toBeInTheDocument();
+  };
+
+  await dropFolder();
+  await userEvent.click(screen.getAllByRole("button", { name: "Coach me" })[0]!);
+  expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+
+  await screen.findByRole("button", { name: "Review again" });
+  await dropFolder();
+  await userEvent.click(screen.getByRole("button", { name: "Your games" }));
+  expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+
+  await dropFolder();
+  await userEvent.click(screen.getByRole("button", { name: "See review" }));
+  expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+});
+
+test("PAGE-01: a link is still taken after something dragged has left the page", async () => {
+  serverGives(games);
+  render(<App />);
+
+  // Its `dragend` isn't heard, as it's gone by then.
+  fireEvent.dragStart(screen.getByText("Drop your backup here"));
+  await choose();
+  await heading("Which game do you want to look at?");
+
+  expect(drop([], ["text/uri-list"])).toBe(true);
+  expect(await screen.findByRole("alert")).toBeInTheDocument();
+});
+
+test("PAGE-01: dragging one of the page's own links is left to the browser", () => {
+  serverGives();
+  render(<App />);
+  const link = screen.getByRole("link", { name: /Credits/ });
+
+  fireEvent.dragStart(link);
+  expect(drop([], ["text/uri-list"])).toBe(false);
+  expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+
+  fireEvent.dragEnd(link);
+  expect(drop([], ["text/uri-list"])).toBe(true);
+});
+
+test("PAGE-01: dropping anything but a file or a link is left to the browser", () => {
   const server = serverGives();
   render(<App />);
 

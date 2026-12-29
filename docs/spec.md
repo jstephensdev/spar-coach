@@ -80,7 +80,7 @@ What the coach does, as numbered acceptance criteria: behavior a person or a tes
 
 ## Web page
 
-- **PAGE-01** The player loads a backup by choosing a file or dropping it on the page.
+- **PAGE-01** The player loads a backup by choosing a file or dropping it on the page. A dropped folder isn't opened, and some apps give the browser only a link to a dropped file. A small message over the page then says so and what to do instead. The screen stays as it was, and a link isn't opened.
 - **PAGE-02** If a model is set, the page says which, and whether it can be used now, each time the games are shown. That takes its service being reachable and listing the model. If something is wrong, the page says what to do, and the player can still see the mistakes Stockfish finds.
 - **PAGE-03** Each finished game shows its result, how it ended, date, difficulty, both ratings, the player's color and number of moves. Games can be filtered by result, difficulty and color.
 - **PAGE-04** Coaching starts from a button on the game, or from "Review again" (`SAVE-04`). There's no box for typing a question.

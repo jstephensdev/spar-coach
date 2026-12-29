@@ -218,6 +218,29 @@ button:hover,
   background: var(--butter);
 }
 
+/*
+ * A small message over the screen, which stays as it was. It's under the menu, so that a backup
+ * can still be chosen there, and stays in sight when the page is scrolled.
+ */
+.popup {
+  position: sticky;
+  top: 1rem;
+  /* Over the board, which is also above the rest. */
+  z-index: 2;
+  height: 0;
+}
+
+.popup .card {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  max-width: 35rem;
+  margin: 0 auto;
+  padding: 0.75rem 1.25rem;
+  border-color: var(--coral);
+  font-size: 0.875rem;
+}
+
 .promise {
   display: flex;
   gap: 0.75rem;
