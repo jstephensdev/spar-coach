@@ -76,6 +76,7 @@ export function App() {
   }
 
   async function run(game: FinishedGame) {
+    setNotAFile(undefined);
     setView({ at: "running", game });
     try {
       const { review, isSaved } = await reviewGame(game);
@@ -92,6 +93,7 @@ export function App() {
 
   /** Opens the game's saved review at once, or else runs the coach (SAVE-02). */
   function open(game: FinishedGame) {
+    setNotAFile(undefined);
     const review = loaded?.reviews.get(game.id);
     if (review) setView({ at: "review", game, review, isSaved: true });
     else void run(game);
@@ -105,6 +107,7 @@ export function App() {
     />
   );
   function showGames() {
+    setNotAFile(undefined);
     setView({ at: "games" });
     // It may have been started or stopped since. If this fails, what's shown stays.
     checkCoach().then(setCoach, () => {});
@@ -144,6 +147,16 @@ export function App() {
           </a>
         </nav>
       </header>
+      {notAFile && (
+        <NotAFile
+          dropped={notAFile}
+          onClose={() => {
+            setNotAFile(undefined);
+            // The button that had focus is gone (A11Y-02).
+            main.current?.focus({ preventScroll: true });
+          }}
+        />
+      )}
       <main ref={main} tabIndex={-1} aria-label={NAMES[view.at]}>
         {/* Always here, so that a screen reader notices when it changes. */}
         <div role="status">
@@ -205,16 +218,6 @@ export function App() {
           </Problem>
         )}
       </main>
-      {notAFile && (
-        <NotAFile
-          dropped={notAFile}
-          onClose={() => {
-            setNotAFile(undefined);
-            // The button that had focus is gone (A11Y-02).
-            main.current?.focus({ preventScroll: true });
-          }}
-        />
-      )}
     </>
   );
 }
@@ -273,22 +276,24 @@ function AboutReview({ review, isSaved, hasEarlier, onReviewAgain }: AboutReview
 function NotAFile(props: { dropped: "folder" | "link"; onClose: () => void }) {
   const { dropped, onClose } = props;
   return (
-    <div role="alert" className="card popup">
-      {dropped === "folder" ? (
-        <p>
-          <strong>That's a folder, not a Spar backup.</strong> Open it and drag the backup file
-          itself, or choose it here.
-        </p>
-      ) : (
-        <p>
-          <strong>That's a link, not the file itself.</strong> Some apps, such as VS Code, give the
-          browser only a link when you drag a file, and it isn't allowed to open it. Drag the file
-          from Finder or File Explorer, or choose it here.
-        </p>
-      )}
-      <button className="link" onClick={onClose}>
-        Close
-      </button>
+    <div role="alert" className="popup">
+      <div className="card">
+        {dropped === "folder" ? (
+          <p>
+            <strong>That's a folder, not a Spar backup.</strong> Open it and drag the backup file
+            itself, or choose it here.
+          </p>
+        ) : (
+          <p>
+            <strong>That's a link, not the file itself.</strong> Some apps, such as VS Code, give
+            the browser only a link when you drag a file, and it isn't allowed to open it. Drag the
+            file from Finder or File Explorer, or choose it here.
+          </p>
+        )}
+        <button className="link" onClick={onClose}>
+          Close
+        </button>
+      </div>
     </div>
   );
 }

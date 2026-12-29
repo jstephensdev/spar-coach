@@ -13,11 +13,12 @@ export function useFileDrop(onDrop: (dropped: File | "folder" | "link") => void)
   useEffect(() => {
     const hasFile = (event: DragEvent) => event.dataTransfer?.types.includes("Files");
     // The page's own links are left to the browser.
-    let isFromPage = false;
-    const start = () => (isFromPage = true);
-    const end = () => (isFromPage = false);
+    let dragged: Node | null = null;
+    const start = (event: DragEvent) => (dragged = event.target as Node);
+    const end = () => (dragged = null);
     const hasLink = (event: DragEvent) =>
-      !isFromPage && event.dataTransfer?.types.includes("text/uri-list");
+      // If what was dragged has left the page since, the end of that drag was never heard.
+      !dragged?.isConnected && event.dataTransfer?.types.includes("text/uri-list");
     const over = (event: DragEvent) => {
       if (hasFile(event)) setIsOver(true);
       else if (!hasLink(event)) return;

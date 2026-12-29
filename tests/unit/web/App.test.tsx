@@ -469,6 +469,43 @@ test("PAGE-01: the message about a link goes away when a backup is loaded", asyn
   expect(screen.queryByRole("alert")).not.toBeInTheDocument();
 });
 
+test("PAGE-01: the message about a folder goes away on another screen", async () => {
+  serverGives(games, reviewed(mistake(2)));
+  render(<App />);
+  await choose();
+  await heading("Which game do you want to look at?");
+  const dropFolder = async () => {
+    drop([new File([], "backups")], ["Files"], true);
+    expect(await screen.findByRole("alert")).toBeInTheDocument();
+  };
+
+  await dropFolder();
+  await userEvent.click(screen.getAllByRole("button", { name: "Coach me" })[0]!);
+  expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+
+  await screen.findByRole("button", { name: "Review again" });
+  await dropFolder();
+  await userEvent.click(screen.getByRole("button", { name: "Your games" }));
+  expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+
+  await dropFolder();
+  await userEvent.click(screen.getByRole("button", { name: "See review" }));
+  expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+});
+
+test("PAGE-01: a link is still taken after something dragged has left the page", async () => {
+  serverGives(games);
+  render(<App />);
+
+  // Its `dragend` isn't heard, as it's gone by then.
+  fireEvent.dragStart(screen.getByText("Drop your backup here"));
+  await choose();
+  await heading("Which game do you want to look at?");
+
+  expect(drop([], ["text/uri-list"])).toBe(true);
+  expect(await screen.findByRole("alert")).toBeInTheDocument();
+});
+
 test("PAGE-01: dragging one of the page's own links is left to the browser", () => {
   serverGives();
   render(<App />);

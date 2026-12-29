@@ -75,6 +75,21 @@ test("PAGE-01: a link to a file is refused, and no tab opens", async ({ page, co
   expect(context.pages()).toHaveLength(1);
 });
 
+test("PAGE-01, A11Y-02: the message about a link doesn't cover the menu", async ({ page }) => {
+  await loadGames(page);
+  await expect(page.getByText("2 games in")).toBeVisible();
+  const dataTransfer = await page.evaluateHandle(() => {
+    const transfer = new DataTransfer();
+    transfer.setData("text/uri-list", "https://example.com/");
+    return transfer;
+  });
+  await page.dispatchEvent("body", "drop", { dataTransfer });
+
+  const message = await page.getByRole("alert").locator(".card").boundingBox();
+  const menu = await page.getByRole("navigation", { name: "Main" }).boundingBox();
+  expect(message!.y).toBeGreaterThanOrEqual(menu!.y + menu!.height);
+});
+
 test("PAGE-03: games can be filtered", async ({ page }) => {
   await loadGames(page);
 
