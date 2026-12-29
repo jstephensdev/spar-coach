@@ -54,13 +54,15 @@ You need [Docker](https://www.docker.com/), on Linux, Mac or Windows. On Windows
 
 4. In Spar, open Settings and save a backup. Then open http://localhost:8090 and choose that file.
 
-To stop the coach:
+After getting a new version of the code, run the command in step 3 again. Its `--build` is what puts the new code in the coach.
+
+To stop the coach, and remove its container:
 
 ```bash
 docker compose down
 ```
 
-Reviews are saved in `private/reviews/`, which git ignores. Delete a file there to remove that review.
+Reviews are kept. They're saved in `private/reviews/`, which git ignores. Delete a file there to remove that review.
 
 ## Connecting an AI model
 
@@ -85,6 +87,8 @@ This is optional. The example settings are for `google/gemma-4-e4b` in [LM Studi
    ```bash
    docker compose up -d coach
    ```
+
+   Changes to `.env` don't need `--build`.
 
 The line above your games says whether the model is connected, and what to do if it isn't.
 
@@ -123,8 +127,17 @@ docker compose run --rm --build test
 The browser tests, which download an image of about 2.5 GB the first time:
 
 ```bash
-docker compose run --rm --build e2e
+docker compose build e2e-coach e2e
+docker compose run --rm e2e
 ```
+
+They start a coach of their own, which keeps running afterwards. To remove it:
+
+```bash
+docker compose rm -sf e2e-coach
+```
+
+[DESIGN.md](DESIGN.md#docker-commands) has the commands for working on the code, such as running one test file, formatting and adding a package.
 
 ## Scoring an AI model
 
