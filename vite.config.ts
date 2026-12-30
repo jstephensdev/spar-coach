@@ -8,6 +8,8 @@ export default defineConfig(({ isSsrBuild }) => ({
     host: true,
     port: 5174,
     strictPort: true,
+    // On Windows, Docker doesn't tell Vite when a file is saved, so Vite checks for itself.
+    watch: { usePolling: true },
     // The host and origin are passed on unchanged, so that the coach can still refuse other
     // websites (PRIVATE-05).
     proxy: { "/api": { target: "http://coach:8080", changeOrigin: false } },

@@ -67,7 +67,6 @@ docker image prune -f --filter label=com.docker.compose.project=spar-coach
 ### Good to know
 
 - **Don't use `docker compose down`.** It deletes the `dev` and `coach` containers. Stop them from Docker Desktop instead.
-- **After a package change,** `dev` keeps its old packages. Run `docker compose rm -sfv dev`, then `docker compose up -d --build dev`.
 - **Never print the keys in `.env`.** `docker compose config` and `docker inspect` show them, and so does `env` inside a container. Ask for only the fields you need, such as `docker compose config --services`.
 - **`test` and `evals` work on the project folder itself,** so formatting changes the real files. On Linux with Docker Engine, new files they create belong to root.
 - **Response times:** `docker compose logs coach` shows how long the AI model took for each response.

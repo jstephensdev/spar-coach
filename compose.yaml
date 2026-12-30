@@ -37,12 +37,15 @@ services:
     # Only this computer can open the page (PRIVATE-02).
     ports:
       - "127.0.0.1:5174:5174"
-    # The same as the others, plus an empty /app/private, which keeps saved reviews out of
-    # the dev server.
+    # Only the page's files, as the dev server can show anything it's given. That keeps out
+    # saved reviews, backups and keys.
     volumes:
-      - .:/app
-      - /app/node_modules
-      - /app/private
+      - ./index.html:/app/index.html:ro
+      - ./vite.config.ts:/app/vite.config.ts:ro
+      - ./tsconfig.json:/app/tsconfig.json:ro
+      - ./LICENSE:/app/LICENSE:ro
+      - ./src:/app/src:ro
+      - ./public:/app/public
 
   test:
     <<: *source
