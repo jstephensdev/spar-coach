@@ -8,6 +8,7 @@ What the coach does, as numbered acceptance criteria: behavior a person or a tes
 - **Tests** start their names with the IDs they cover.
 - `[manual]` means it's checked by hand.
 - _(proposed)_ means the detail hasn't been decided yet.
+- **When behavior changes,** update the spec in the same pull request.
 
 "The player" is the person whose game it is. Scores are always from their side: plus is good for them.
 
