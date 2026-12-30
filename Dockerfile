@@ -1,22 +1,20 @@
 # Versions are pinned, and match Spar's. The Playwright tag must match package.json.
+# Packages only, for the checks and evals. compose.yaml shares the source, so
+# editing code doesn't make a new image.
 FROM node:26.15.1-alpine AS deps
 WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci
 
-# Checks and scripts. compose.yaml mounts the source over /app.
-FROM deps AS dev
+FROM deps AS build
 COPY . .
-
-FROM dev AS build
 RUN npm run build
 
-# Tests of the whole app in a browser.
+# Packages and browsers only: compose.yaml shares the tests.
 FROM mcr.microsoft.com/playwright:v1.66.1-noble AS e2e
 WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci
-COPY . .
 
 # The coach. Keep this stage last so it is the default target.
 FROM node:26.15.1-alpine AS prod

@@ -1,0 +1,146 @@
+# Working on Spar Coach
+
+You only need Docker. Nothing runs directly on the computer.
+
+A change is done when its criteria in the [spec](docs/spec.md) pass, and it works on a phone and a tablet as well as a desktop.
+
+## Project structure
+
+```text
+src/
+  core/             backup, Stockfish, mistake finder, agent, answer checks
+  server/           connects the page to core, saves reviews
+  web/              React page
+tests/
+  unit/             core, server, page parts and evals
+  e2e/              the whole app in a browser (Playwright)
+evals/              scores a real model on made-up games
+public/             icon and the credits page
+private/reviews/    saved reviews, ignored by git
+private/evals/      saved scores, ignored by git
+mockups/            kept locally, ignored by git
+Dockerfile          images for development, tests and the coach
+compose.yaml        coach, dev server, checks, evals, browser tests
+```
+
+## Docker commands
+
+On Windows, use PowerShell 7 or later, as `&&` doesn't work in the older Windows PowerShell.
+
+### While you work
+
+Start the dev server, then open http://localhost:5174. It shows your page changes as you save them. It also starts the coach, which it uses for backups and reviews, so changes to `src/core/` or `src/server/` need this command again.
+
+```bash
+docker compose up -d --build dev
+```
+
+To run one test file:
+
+```bash
+docker compose run --rm --build test npx vitest run <file>
+```
+
+### When the change is ready
+
+Run these in order. If one fails, fix the problem and start again from the top.
+
+```bash
+# 1. Format
+docker compose run --rm --build test npm run format
+
+# 2. Checks and unit tests
+docker compose run --rm --build test
+
+# 3. Browser tests. Joined with &&, so they can't pass on old code after a failed build.
+#    The first time, this downloads an image of about 2.5 GB
+docker compose build e2e-coach e2e && docker compose run --rm e2e
+
+# 4. Update the coach, http://localhost:8090
+docker compose up -d --build coach
+
+# 5. Clean up: the browser tests' container, then Spar Coach's old images
+docker compose rm -sf e2e-coach
+docker image prune -f --filter label=com.docker.compose.project=spar-coach
+```
+
+### Good to know
+
+- **Don't use `docker compose down`.** It deletes the `dev` and `coach` containers. Stop them from Docker Desktop instead.
+- **Never print the keys in `.env`.** `docker compose config` and `docker inspect` show them, and so does `env` inside a container. Ask for only the fields you need, such as `docker compose config --services`.
+- **`test` and `evals` work on the project folder itself,** so formatting changes the real files. On Linux with Docker Engine, new files they create belong to root.
+- **Response times:** `docker compose logs coach` shows how long the AI model took for each response.
+
+## Testing
+
+All tests pass in Docker before anything is pushed. Changes that only touch Markdown files can skip them. There's no hosted CI.
+
+| Layer | Tool | Covers |
+|---|---|---|
+| Unit | Vitest | The core library, server and evals |
+| Component | Vitest + Testing Library | Parts of the page |
+| Browser | Playwright | The whole app, at desktop, phone and 320 px sizes, with axe-core checks |
+| Manual | By hand | `[manual]` criteria in the spec |
+
+Tests live in `tests/`, never beside the code. `*.test.ts` files run in Node, and `*.test.tsx` files run in jsdom. They use made-up games, and prepared replies instead of a real model, so they're quick and give the same result each time.
+
+### Test-driven development
+
+For each acceptance criterion:
+
+1. **Red:** write a test [named after the criterion](docs/spec.md#conventions), run it, and watch it fail for the right reason.
+2. **Green:** write the simplest code that makes it pass.
+3. **Refactor:** tidy the code and the test, keeping every test green.
+
+- **Bugs** start with a failing test that reproduces them.
+- **Never change a test just to make it pass.** Change it only when the spec changes.
+- **UI** starts with a component test. Grow the browser test step by step, so every step ends with all tests passing.
+- **Exceptions:** `[manual]` criteria, and exploratory spikes. Throw spike code away, or cover it with tests before keeping it.
+
+## Code quality
+
+ESLint, Prettier and strict type-checking run with the unit tests.
+
+TypeScript stays on 6.0 until `typescript-eslint` supports 7. `eslint-plugin-jsx-a11y` doesn't declare ESLint 10 support yet, so `package.json` overrides its peer dependency.
+
+## Judging the coaching
+
+The tests can't show whether a real model's answers are any good. The evals score them automatically, and a person reads some of them.
+
+### Evals
+
+The evals run the model in `.env` on made-up games, and score its tool calls, answers, speed and explanations.
+
+**Load the model in LM Studio first.** Otherwise it may only load when the first case starts, and the wait counts against that case: over 10 seconds is marked as slow, and over 60 scores zero. Then run:
+
+```bash
+docker compose run --rm --build evals
+```
+
+| Part | What it does |
+|---|---|
+| Games | Ten made-up games in `evals/data/games.json`, such as a missed mate, a queen given away and a mistake made when short of time. Each lists the mistakes a good answer explains. A test checks that Stockfish finds them |
+| Single turns | One response at a time: does the model answer when it has the facts or can't use tools, and make the right call when it's asked to look something up? The coach's own instructions never ask for a tool, so these cases add a sentence that does. The coach's limit on analyzed positions applies here too |
+| Whole games | The coach's real code, from the game to the checked answer. It scores how often answers pass the checks the first time and in the end, how many moments are kept, whether the key mistakes are explained, whether tool calls work, and how many responses take under 10 seconds |
+| Judge | A model marks each explanation as true, specific and useful, or not, from everything the coach was told. It starts once all the games are coached, so that loading it doesn't slow the coach down. `JUDGE_URL`, `JUDGE_NAME` and `JUDGE_KEY` choose another model for this. Otherwise the model judges its own, which is less reliable |
+| Scores | Each run is saved in `private/evals/`, with everything the model wrote, and compared with the last one, over the cases that have a score in both. It's saved after every case, so stopping a run loses little. Nothing is sent to an outside service, except to the models in the settings |
+
+- **Not scored:** a case is listed but not scored if the model's service couldn't be used, or if Stockfish failed or missed the key mistake. Any other error from the service counts against the model.
+- **Not compared with:** a run that was stopped, or where the model's or the judge's service couldn't be used throughout, if there's an earlier one that was fine.
+- **Changing a game or turn:** give it a new ID, as scores are compared by ID.
+
+To improve the coaching, change one thing, such as the instructions, and run the evals again. Keep the change only if the scores are better. With so few cases, a small change can be chance, so run them more than once before deciding.
+
+### Reading the coaching
+
+The judge is a model too, and can be wrong about chess. So the coach is also run on a few real games, and each answer is read against the board:
+
+- Are these the mistakes that mattered?
+- Is each reason true in that position?
+- Is the advice specific to the mistake, and something the player could act on?
+
+Poor answers are fixed by changing the facts or instructions the model is given, or by using another model.
+
+## Upgrading Stockfish
+
+The build copies the license texts into `public/licenses/`, and they aren't committed. When upgrading, update the version in `public/credits.html`.

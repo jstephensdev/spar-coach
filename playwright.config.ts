@@ -8,6 +8,7 @@ export default defineConfig({
   use: { baseURL: "http://localhost:8080", trace: "retain-on-failure" },
   projects: [
     { name: "desktop", use: { ...devices["Desktop Chrome"] } },
+    { name: "pixel", use: { ...devices["Pixel 7"] } },
     { name: "iphone", use: { ...devices["iPhone 15"] } },
     // The narrowest supported width (A11Y-06).
     {
