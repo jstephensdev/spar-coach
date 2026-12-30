@@ -1,3 +1,13 @@
+# The anonymous /app/node_modules volume keeps the image's Linux packages
+# visible when the source is mounted over /app.
+x-source: &source
+  build:
+    context: .
+    target: deps
+  volumes:
+    - .:/app
+    - /app/node_modules
+
 services:
   coach:
     build:
@@ -19,33 +29,36 @@ services:
     volumes:
       - ./private/reviews:/app/private/reviews
 
-  # The anonymous /app/node_modules volume keeps the image's Linux packages
-  # visible when the source is mounted over /app.
-  test:
-    build:
-      context: .
-      target: dev
+  # Shows page changes as they're saved, and uses the coach for everything else.
+  dev:
+    <<: *source
+    command: npm run dev
+    depends_on: [coach]
+    # Only this computer can open the page (PRIVATE-02).
+    ports:
+      - "127.0.0.1:5174:5174"
+    # The same as the others, plus an empty /app/private, which keeps saved reviews out of
+    # the dev server.
     volumes:
       - .:/app
       - /app/node_modules
+      - /app/private
+
+  test:
+    <<: *source
     command: npm run check
     profiles: [tools]
 
   # Scores a real model on made-up games. It uses the model in .env, unlike the tests.
+  # The scores are saved in private/evals.
   evals:
-    build:
-      context: .
-      target: dev
+    <<: *source
     env_file:
       - path: .env
         required: false
     extra_hosts:
       - "host.docker.internal:host-gateway"
     init: true
-    # The scores are saved in private/evals.
-    volumes:
-      - .:/app
-      - /app/node_modules
     command: npm run evals
     profiles: [tools]
 
@@ -71,5 +84,9 @@ services:
     ipc: host
     init: true
     volumes:
+      - ./playwright.config.ts:/app/playwright.config.ts:ro
+      - ./tsconfig.json:/app/tsconfig.json:ro
+      - ./src:/app/src:ro
+      - ./tests:/app/tests:ro
       - ./test-results:/app/test-results
     profiles: [tools]
