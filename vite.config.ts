@@ -10,9 +10,22 @@ export default defineConfig(({ isSsrBuild }) => ({
     strictPort: true,
     // On Windows, Docker doesn't tell Vite when a file is saved, so Vite checks for itself.
     watch: { usePolling: true },
-    // The host and origin are passed on unchanged, so that the coach can still refuse other
+    // The dev container's own reviews are never shown in the browser. This list replaces
+    // Vite's own, so Vite's defaults are repeated.
+    fs: {
+      deny: [
+        ".env",
+        ".env.*",
+        "*.{crt,pem,key,p12,pfx,cer,der}",
+        ".npmrc",
+        ".yarnrc.yml",
+        "**/.git/**",
+        "**/private/**",
+      ],
+    },
+    // The host and origin are passed on unchanged, so that the server can still refuse other
     // websites (PRIVATE-05).
-    proxy: { "/api": { target: "http://coach:8080", changeOrigin: false } },
+    proxy: { "/api": { target: "http://localhost:8080", changeOrigin: false } },
   },
   test: {
     projects: [
