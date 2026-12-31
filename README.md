@@ -4,7 +4,7 @@
 
 [Spar](https://github.com/jstephensdev/spar), a chess app with a bot that adapts to your rating, lets you replay a game but doesn't say where it turned or why. Spar Coach reads a backup from Spar. Choose a finished game, and Stockfish finds your biggest mistakes, with a better move for each. If you connect an AI model, it picks the ones with the most useful lessons and explains them.
 
-> **Status:** everything is built, but the explanations haven't been tried with a real AI model yet, only with prepared replies. Finding mistakes with Stockfish works without one. See [what's next](#whats-next).
+> **Status:** everything is built and has had a [first run with a real model](CONTRIBUTING.md#first-results). Responses are much slower than the goal, and many explanations are wrong. Finding mistakes with Stockfish works without a model. See [what's next](#whats-next).
 
 ## Features
 
@@ -87,7 +87,7 @@ Built with TypeScript, React, Vite, Node, chess.js, Stockfish and Docker.
 ## What's next
 
 - [ ] **Try it with a real model:** check that tool calls work through LM Studio, and that each response takes under 10 seconds
-- [ ] **Run the evals with it:** the first scores are what later changes are compared with
+- [x] **Run the evals with it:** the first scores are what later changes are compared with
 - [ ] **Read the coaching on real games:** check that the explanations are true, clear and useful, and improve the model's instructions if they aren't
 - [ ] **Try it on Linux and Windows,** including reaching LM Studio from Docker: it's set up for both, but has only been run on a Mac so far
 

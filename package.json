@@ -18,7 +18,7 @@
     "test": "vitest run",
     "check": "npm run format:check && npm run lint && npm run typecheck && npm test",
     "e2e": "playwright test",
-    "evals": "vite build --ssr evals/run.ts --outDir dist/evals && node dist/evals/run.js"
+    "evals": "vite build --mode evals --ssr evals/run.ts --outDir dist/evals && node dist/evals/run.js"
   },
   "overrides": {
     "eslint-plugin-jsx-a11y": {
