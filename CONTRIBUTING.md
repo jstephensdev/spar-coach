@@ -152,6 +152,24 @@ The judge is a model too, and can be wrong about chess. So the coach is also run
 
 Poor answers are fixed by changing the facts or instructions the model is given, or by using another model.
 
+### First results
+
+December 31, 2026, with `google/gemma-4-e2b` in LM Studio on a Mac. This is smaller than the `e4b` model in the example settings. It was one run, so treat small differences as chance.
+
+| Measure | Result |
+|---|---|
+| Answers passing the checks (10 games) | 70% the first time, 90% after one fix |
+| Key mistakes explained | 80% |
+| Right tool call, in single turns that ask for one | 25% |
+| Tool calls in whole games | None made |
+| Responses under 10 seconds | None. Slowest in the evals: 30.8 seconds |
+| Judge: true, specific, useful | 100% each |
+
+- **Speed:** the goal is under 10 seconds a response. In the app, one took 50.1 seconds, close to the 60-second limit for a whole run.
+- **Explanations:** of 10 read against Stockfish's lines, 6 were false. They mixed up who was checkmating whom, named the wrong piece as lost, or claimed things the lines don't show. An AI assistant marked all 10, and a person confirmed 2.
+- **The judge can't be relied on:** it was the same model, and it passed all 10, including the 6 false ones.
+- **Evals setup:** they couldn't build while the dev container was running. The evals build now has its own mode.
+
 ## Upgrading Stockfish
 
 The build copies the license texts into `public/licenses/`, and they aren't committed. When upgrading, update the version in `public/credits.html`.
