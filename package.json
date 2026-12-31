@@ -7,7 +7,8 @@
   "scripts": {
     "copy-licenses": "mkdir -p public/licenses && cp LICENSE public/licenses/spar-coach.txt && cp node_modules/stockfish/Copying.txt public/licenses/stockfish.txt && for name in chess.js react react-dom scheduler; do printf '=== %s ===\\n\\n' $name; cat node_modules/$name/LICENSE; echo; done > public/licenses/third-party.txt",
     "predev": "npm run copy-licenses",
-    "dev": "vite",
+    "dev": "npm run dev:server & vite",
+    "dev:server": "mkdir -p dist/web && vite build --ssr src/server/main.ts --outDir dist/server; (vite build --ssr src/server/main.ts --outDir dist/server --watch & node --watch dist/server/main.js)",
     "prebuild": "npm run copy-licenses",
     "build": "vite build && vite build --ssr src/server/main.ts --outDir dist/server",
     "lint": "eslint . --max-warnings 0",

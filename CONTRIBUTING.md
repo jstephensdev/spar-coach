@@ -17,10 +17,11 @@ tests/
 evals/              scores a real model on made-up games
 public/             icon and the credits page
 private/reviews/    saved reviews, ignored by git
+private/reviews-dev/  reviews saved while developing, ignored by git
 private/evals/      saved scores, ignored by git
 mockups/            kept locally, ignored by git
 Dockerfile          images for development, tests and the coach
-compose.yaml        coach, dev server, checks, evals, browser tests
+compose.yaml        coach, dev container, browser tests
 ```
 
 ## Docker commands
@@ -29,30 +30,39 @@ On Windows, use PowerShell 7 or later, as `&&` doesn't work in the older Windows
 
 ### While you work
 
-Start the dev server, then open http://localhost:5174. It shows your page changes as you save them. It also starts the coach, which it uses for backups and reviews, so changes to `src/core/` or `src/server/` need this command again.
+Start the dev container, then open http://localhost:5174. It runs the page and the server from your source, and reloads both as you save. It doesn't use the coach, and keeps its own reviews in `private/reviews-dev/`.
 
 ```bash
 docker compose up -d --build dev
 ```
 
+The checks and evals run in it too. After changing packages, add `--renew-anon-volumes` to that command, so that it doesn't keep the old ones. After changing `.env`, run `docker compose up -d dev`.
+
+To run the checks and unit tests:
+
+```bash
+docker compose exec dev npm run check
+```
+
 To run one test file:
 
 ```bash
-docker compose run --rm --build test npx vitest run <file>
+docker compose exec dev npx vitest run <file>
 ```
 
 ### When the change is ready
 
-Run these in order. If one fails, fix the problem and start again from the top.
+With the dev container running, run these in order. If one fails, fix the problem and start again from the top.
 
 ```bash
 # 1. Format
-docker compose run --rm --build test npm run format
+docker compose exec dev npm run format
 
 # 2. Checks and unit tests
-docker compose run --rm --build test
+docker compose exec dev npm run check
 
-# 3. Browser tests. Joined with &&, so they can't pass on old code after a failed build.
+# 3. Browser tests, which also check that the app builds for production.
+#    Joined with &&, so they can't pass on old code after a failed build.
 #    The first time, this downloads an image of about 2.5 GB
 docker compose build e2e-coach e2e && docker compose run --rm e2e
 
@@ -68,7 +78,8 @@ docker image prune -f --filter label=com.docker.compose.project=spar-coach
 
 - **Don't use `docker compose down`.** It deletes the `dev` and `coach` containers. Stop them from Docker Desktop instead.
 - **Never print the keys in `.env`.** `docker compose config` and `docker inspect` show them, and so does `env` inside a container. Ask for only the fields you need, such as `docker compose config --services`.
-- **`test` and `evals` work on the project folder itself,** so formatting changes the real files. On Linux with Docker Engine, new files they create belong to root.
+- **`dev` works on the real files,** so formatting changes them. On Linux with Docker Engine, new files it creates belong to root.
+- **Private files:** `dev` can't see your `private/` folder, apart from `reviews-dev/` and `evals/`. Its page server refuses to show `.env` or anything in `private/`.
 - **Response times:** `docker compose logs coach` shows how long the AI model took for each response.
 
 ## Testing
@@ -114,7 +125,7 @@ The evals run the model in `.env` on made-up games, and score its tool calls, an
 **Load the model in LM Studio first.** Otherwise it may only load when the first case starts, and the wait counts against that case: over 10 seconds is marked as slow, and over 60 scores zero. Then run:
 
 ```bash
-docker compose run --rm --build evals
+docker compose exec dev npm run evals
 ```
 
 | Part | What it does |

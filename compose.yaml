@@ -1,13 +1,3 @@
-# The anonymous /app/node_modules volume keeps the image's Linux packages
-# visible when the source is mounted over /app.
-x-source: &source
-  build:
-    context: .
-    target: deps
-  volumes:
-    - .:/app
-    - /app/node_modules
-
 services:
   coach:
     build:
@@ -29,41 +19,34 @@ services:
     volumes:
       - ./private/reviews:/app/private/reviews
 
-  # Shows page changes as they're saved, and uses the coach for everything else.
+  # Where you develop: runs the page and the server from your source, and reloads both as you
+  # save. The checks and evals run in it too.
   dev:
-    <<: *source
+    build:
+      context: .
+      target: deps
     command: npm run dev
-    depends_on: [coach]
-    # Only this computer can open the page (PRIVATE-02).
-    ports:
-      - "127.0.0.1:5174:5174"
-    # Only the page's files, as the dev server can show anything it's given. That keeps out
-    # saved reviews, backups and keys.
-    volumes:
-      - ./index.html:/app/index.html:ro
-      - ./vite.config.ts:/app/vite.config.ts:ro
-      - ./tsconfig.json:/app/tsconfig.json:ro
-      - ./LICENSE:/app/LICENSE:ro
-      - ./src:/app/src:ro
-      - ./public:/app/public
-
-  test:
-    <<: *source
-    command: npm run check
-    profiles: [tools]
-
-  # Scores a real model on made-up games. It uses the model in .env, unlike the tests.
-  # The scores are saved in private/evals.
-  evals:
-    <<: *source
+    # The model's settings, as for the coach.
     env_file:
       - path: .env
         required: false
     extra_hosts:
       - "host.docker.internal:host-gateway"
     init: true
-    command: npm run evals
-    profiles: [tools]
+    # Only this computer can open the page (PRIVATE-02).
+    ports:
+      - "127.0.0.1:5174:5174"
+    volumes:
+      # The project, so that changes show without rebuilding.
+      - .:/app
+      # Keeps the image's Linux packages, which the line above would otherwise cover.
+      - /app/node_modules
+      # Hides your private folder, so your saved reviews and backups stay out.
+      - /app/private
+      # Its own reviews, so that unfinished code can't change yours.
+      - ./private/reviews-dev:/app/private/reviews
+      # Eval scores are kept here when the container is replaced.
+      - ./private/evals:/app/private/evals
 
   # A coach for the browser tests only, so that they never touch your saved reviews.
   e2e-coach:
