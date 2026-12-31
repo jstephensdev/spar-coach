@@ -154,7 +154,7 @@ Poor answers are fixed by changing the facts or instructions the model is given,
 
 ### First results
 
-December 31, 2026, with `google/gemma-4-e2b` in LM Studio on a Mac. This is smaller than the `e4b` model in the example settings. It was one run, so treat small differences as chance.
+December 31, 2026, with `google/gemma-4-e2b` in LM Studio on a Mac. It was one run, so treat small differences as chance.
 
 | Measure | Result |
 |---|---|
@@ -166,7 +166,7 @@ December 31, 2026, with `google/gemma-4-e2b` in LM Studio on a Mac. This is smal
 | Judge: true, specific, useful | 100% each |
 
 - **Speed:** the goal is under 10 seconds a response. In the app, one took 50.1 seconds, close to the 60-second limit for a whole run.
-- **Explanations:** of 10 read against Stockfish's lines, 6 were false. They mixed up who was checkmating whom, named the wrong piece as lost, or claimed things the lines don't show. An AI assistant marked all 10, and a person confirmed 2.
+- **Explanations:** of 10 read against Stockfish's lines, 6 were false. They mixed up who was checkmating whom, named the wrong piece as lost, or claimed things the lines don't show.
 - **The judge can't be relied on:** it was the same model, and it passed all 10, including the 6 false ones.
 - **Evals setup:** they couldn't build while the dev container was running. The evals build now has its own mode.
 

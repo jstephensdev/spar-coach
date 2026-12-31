@@ -10,13 +10,14 @@ Why Spar Coach is built the way it is. See the [README](README.md) for what it i
 - **Save each review**, so a game isn't reviewed again unless the player asks.
 - Take the **clock** into account, such as mistakes made when short of time.
 - Run **on the player's computer** by default, including the AI model, with the option to use another model.
+- Let **anyone clone it and run it** on their own computer.
 
 ## Non-goals
 
 - Playing chess, or replacing any part of Spar
 - Changing a backup, or writing anything back to Spar
 - Patterns across several games
-- Accounts, hosting or use by other people
+- Accounts, or hosting it for other people
 
 ## Key decisions
 
@@ -25,7 +26,7 @@ Why Spar Coach is built the way it is. See the [README](README.md) for what it i
 | Relationship to Spar | A separate app that reads Spar's backup files | Spar stays a browser-only app, with no server or AI model to set up |
 | Input | The JSON backup, not the PGN download | It also has ratings, difficulty, and the player's color and exact time left |
 | Stockfish and the model | Stockfish supplies the chess facts, and the model explains them | An engine can list the biggest mistakes by score, but not which are worth learning from. Models can sound sure and be wrong about chess |
-| AI model | Always named in the settings. The example settings use `google/gemma-4-e4b`, run locally in LM Studio | Games stay on the computer, there's no API key or cost per question, an internet connection is only needed for setup, and it's trained to use tools. It's always clear which model is used |
+| AI model | Always named in the settings. The example settings use `google/gemma-4-e2b`, run locally in LM Studio | Games stay on the computer, there's no API key or cost per question, an internet connection is only needed for setup, and it's trained to use tools. It's always clear which model is used |
 | Model connection | An OpenAI-style API, over HTTP, with its settings in `.env`. The coach also works without them | Needs only an HTTP client, and LM Studio and many hosted models offer it. The model can be swapped without changing code, and anyone can try the coach before setting one up |
 | Checking the model | Each time the games are shown, the server asks the model's service for its list of models, and waits up to 3 seconds. Coaching can still start if that fails | It's quick and doesn't make the model write anything. A wrong address, key or name is found before a game is chosen |
 | Finding mistakes | Code finds the five biggest mistakes before the agent starts | Stockfish finds them in seconds, so the model can spend its time on explaining them |
