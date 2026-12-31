@@ -44,7 +44,7 @@ What the coach does, as numbered acceptance criteria: behavior a person or a tes
 
 ## Model
 
-- **MODEL-01** Connecting a model takes two settings, its address and name, and its key is optional. Without them the coach still starts, and `PAGE-13` applies. If only one is set, the page says which is missing. The example settings use `google/gemma-4-e4b` in LM Studio on the same computer.
+- **MODEL-01** Connecting a model takes two settings, its address and name, and its key is optional. Without them the coach still starts, and `PAGE-13` applies. If only one is set, the page says which is missing. The example settings use `google/gemma-4-e2b` in LM Studio on the same computer.
 - **MODEL-02** Changing the model needs no change to the code.
 - **MODEL-03** The key is never logged, shown or sent to the page.
 

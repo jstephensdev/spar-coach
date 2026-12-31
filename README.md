@@ -4,7 +4,7 @@
 
 [Spar](https://github.com/jstephensdev/spar), a chess app with a bot that adapts to your rating, lets you replay a game but doesn't say where it turned or why. Spar Coach reads a backup from Spar. Choose a finished game, and Stockfish finds your biggest mistakes, with a better move for each. If you connect an AI model, it picks the ones with the most useful lessons and explains them.
 
-> **Status:** everything is built and has had a [first run with a real model](CONTRIBUTING.md#first-results). Responses are much slower than the goal, and many explanations are wrong. Finding mistakes with Stockfish works without a model. See [what's next](#whats-next).
+> **Status:** it works, and it's still being improved. In a [first run with a real model](CONTRIBUTING.md#first-results), responses were much slower than the goal and many explanations were wrong. Finding mistakes with Stockfish works without a model. See [what's next](#whats-next).
 
 ## Features
 
@@ -22,7 +22,6 @@ Stockfish looks through the game for at most 10 seconds and lists the biggest mi
 ## Run it yourself
 
 You only need [Docker](https://www.docker.com/), on Linux, Mac or Windows. On Windows, run the commands in PowerShell.
-
 1. Get the project:
 
    ```bash
@@ -42,7 +41,7 @@ You only need [Docker](https://www.docker.com/), on Linux, Mac or Windows. On Wi
    docker compose up -d --build coach
    ```
 
-4. In Spar, open Settings and save a backup. Then open http://localhost:8090 and choose that file.
+4. In [Spar](https://chess-spar.netlify.app/), play a game, then open Settings and save a backup. Then open http://localhost:8090 and choose that file.
 
 After that, start and stop it from Docker Desktop, or with `docker compose start coach` and `docker compose stop coach`.
 
@@ -50,7 +49,7 @@ Reviews are saved in `private/reviews/`, which git ignores. Delete a file there 
 
 ## Connecting an AI model
 
-This is optional. The example settings are for `google/gemma-4-e4b` in [LM Studio](https://lmstudio.ai/), on the same computer as the coach. It's free to use and doesn't need a key. The model is a download of about 6.4 GB (the 4-bit MLX version).
+This is optional. The example settings are for `google/gemma-4-e2b` in [LM Studio](https://lmstudio.ai/), on the same computer as the coach. It's free to use and doesn't need a key. The model is a download of about 4.1 GB (the 4-bit MLX version).
 
 1. In LM Studio, download and load the model, then start its server.
 
@@ -86,7 +85,7 @@ Built with TypeScript, React, Vite, Node, chess.js, Stockfish and Docker.
 
 ## What's next
 
-- [ ] **Try it with a real model:** check that tool calls work through LM Studio, and that each response takes under 10 seconds
+- [ ] **Make the model faster and better at using its tools:** in the first run, no response took under 10 seconds. It used no tools while coaching whole games, and usually made the wrong call when asked to use one
 - [x] **Run the evals with it:** the first scores are what later changes are compared with
 - [ ] **Read the coaching on real games:** check that the explanations are true, clear and useful, and improve the model's instructions if they aren't
 - [ ] **Try it on Linux and Windows,** including reaching LM Studio from Docker: it's set up for both, but has only been run on a Mac so far
