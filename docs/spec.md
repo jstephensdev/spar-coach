@@ -76,8 +76,8 @@ What the coach does, as numbered acceptance criteria: behavior a person or a tes
 
 ## Web page
 
-- **PAGE-01** The player loads a backup by choosing a file or dropping it on the page. A dropped folder isn't opened, and some apps give the browser only a link to a dropped file. A small message over the page then says so and what to do instead. The screen stays as it was, and a link isn't opened.
-- **PAGE-02** If a model is set, the page says which, and whether it can be used now, each time the games are shown. That takes its service being reachable and listing the model. If something is wrong, the page says what to do, and the player can still see the mistakes Stockfish finds.
+- **PAGE-01** The player loads a backup by choosing a file or dropping it on the page. A dropped folder or link isn't opened. A small message over the page says so and what to do instead, and the screen stays as it was.
+- **PAGE-02** If a model is set, the page says which, and whether its service can be reached and lists it, each time the games are shown. If something is wrong, the page says what to do, and the player can still see the mistakes Stockfish finds.
 - **PAGE-03** Each finished game shows its result, how it ended, date, difficulty, both ratings, the player's color and number of moves. Games can be filtered by result, difficulty and color.
 - **PAGE-04** Coaching starts from a button on the game, or from "Review again" (`SAVE-04`). There's no box for typing a question.
 - **PAGE-05** While it works, the page says so, until the mistakes and any explanations are ready.
@@ -86,9 +86,9 @@ What the coach does, as numbered acceptance criteria: behavior a person or a tes
 - **PAGE-08** The player can step through the whole game, or jump to any move, with their clock as it stood.
 - **PAGE-09** The page says that explanations are written by an AI model and can be wrong.
 - **PAGE-10** When a run ends without an answer, the page says why, and offers to try again or choose another game.
-- **PAGE-11** If the model fails, runs out of time or gives nothing that passes the checks, the page still shows the mistakes Stockfish found beside the board, in the order they were played, each with the move played, the better move and both scores. It says that the explanations are missing.
+- **PAGE-11** If the model fails, runs out of time or saves no explanations, the page says that they're missing. It still shows the mistakes Stockfish found, in the order they were played, each with the move played, the better move and both scores.
 - **PAGE-12** The reason given is one of: "The AI model stopped before it finished." or "The AI model ran out of time."
-- **PAGE-13** With no model set, a chosen game still shows the mistakes Stockfish found, as in `PAGE-11`, with the message: "The AI coach isn't connected yet. These are the mistakes Stockfish found, with a better move for each." The reasons in `PAGE-12` aren't shown, as no model was asked. If a model has been set since, a saved review without explanations says how to get them instead.
+- **PAGE-13** With no model set, a chosen game still shows the mistakes Stockfish found, as in `PAGE-11`, with the message: "The AI coach isn't connected yet. These are the mistakes Stockfish found, with a better move for each." If a model has been set since, a saved review without explanations says how to get them instead.
 - **PAGE-14** Every screen links to a credits page, which opens in a new tab so the loaded games aren't lost. It has links to the source of the coach, Spar and the Stockfish.js version used, and the licenses of the software the coach includes.
 
 ## Accessibility and layout
