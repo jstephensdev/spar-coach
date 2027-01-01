@@ -87,7 +87,7 @@ docker compose exec dev npm run evals
 
 - **Single turns** check that it picks the right tool, or finishes when there's nothing left to do.
 - **Whole games** check that it uses its tools and explains the key mistakes. They also time its responses.
-- **A judge** can mark the explanations if `JUDGE_URL` and `JUDGE_NAME` are set. Use a different model, as `google/gemma-4-e2b` passes its own false explanations.
+- **A judge** can mark the explanations if `JUDGE_URL` and `JUDGE_NAME` are set. Use a different model, so that it isn't marking its own work.
 
 Each run is saved in `private/evals/` and compared with the last. Change one thing at a time, and run them twice before keeping it, as a small difference can be chance. If you change a case, give it a new ID.
 
