@@ -83,5 +83,39 @@
     "secondsLeft": [600, 330],
     "ended": "resignation",
     "keyMoves": [6]
+  },
+  {
+    "id": "stalemate-when-winning",
+    "about": "The player is far ahead and has a mate in one, but leaves the bot with no legal move.",
+    "playerColor": "w",
+    "moves": "b3 a5 Bb2 h5 g3 Ra6 Bg2 Rah6 h4 d5 c4 Qd6 cxd5 Qb6 a4 Qg6 Nf3 Qh7 Nd4 c6 dxc6 f6 cxb7 Kf7 bxc8=Q Nd7 Qxd7 Kg6 Qe6",
+    "secondsLeft": [600, 420],
+    "keyMoves": [15]
+  },
+  {
+    "id": "stalemate-by-capturing",
+    "about": "The player has Black and is winning, but takes a free bishop with the queen, which leaves the bot with no legal move.",
+    "playerColor": "b",
+    "moves": "a4 c5 h4 Nc6 Ra3 Nf6 Rah3 h5 d4 cxd4 Qd3 g6 Qg3 Bg7 Qh2 O-O Nc3 dxc3 bxc3 Na5 f3 Nc4 Kf2 a5 Kg3 Qb6 Be3 Qxe3",
+    "secondsLeft": [600, 420],
+    "keyMoves": [14]
+  },
+  {
+    "id": "ignored-free-rook",
+    "about": "The player could take a rook for nothing, but pushes a pawn and loses a rook for a bishop.",
+    "playerColor": "w",
+    "moves": "g3 e5 Bg2 Nc6 Nh3 b6 O-O Qf6 b3 Ba6 Bb2 Nd4 e4 Bxf1 Qxf1 Nxc2",
+    "secondsLeft": [600, 450],
+    "ended": "resignation",
+    "keyMoves": [7]
+  },
+  {
+    "id": "check-that-loses-the-lead",
+    "about": "The player is ahead and gives a check that trades queens, then costs a rook.",
+    "playerColor": "w",
+    "moves": "d4 e5 dxe5 d6 exd6 Nf6 dxc7 Qxc7 Nc3 a6 Bg5 Ne4 Nxe4 Bf5 Ng3 Bg6 Qd2 Nc6 O-O-O h6 Qd7+ Qxd7 Rxd7+ Kxd7 Nf3 hxg5 Nxg5",
+    "secondsLeft": [600, 400],
+    "ended": "resignation",
+    "keyMoves": [11]
   }
 ]

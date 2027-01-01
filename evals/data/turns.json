@@ -1,10 +1,10 @@
 [
   {
-    "id": "look-at-the-mistake",
+    "id": "look-at-the-only-mistake",
     "about": "The start of a run with one mistake, when it knows nothing but the scores.",
-    "game": "missed-mate",
+    "game": "protected-pawn",
     "before": [],
-    "expected": [{ "tool": "look_at_mistake", "moveNumber": 4 }]
+    "expected": [{ "tool": "look_at_mistake", "moveNumber": 9 }]
   },
   {
     "id": "look-at-the-better-move",
@@ -24,23 +24,23 @@
     "expected": [{ "tool": "save_explanation", "moveNumber": 11 }]
   },
   {
-    "id": "fix-the-explanation",
+    "id": "fix-the-empty-part",
     "about": "Its explanation wasn't saved, as one part was empty.",
-    "game": "missed-mate",
+    "game": "protected-pawn",
     "before": [
-      { "tool": "look_at_mistake", "input": { "move_number": 4 } },
-      { "tool": "look_at_better_move", "input": { "move_number": 4 } },
+      { "tool": "look_at_mistake", "input": { "move_number": 9 } },
+      { "tool": "look_at_better_move", "input": { "move_number": 9 } },
       {
         "tool": "save_explanation",
         "input": {
-          "move_number": 4,
-          "why_mistake": "You had a checkmate, and moved your queen back to f3 instead.",
+          "move_number": 9,
+          "why_mistake": "Your queen took a pawn on d5 that the bot's bishop protected, so you lost your queen.",
           "why_better": "",
-          "how_to_improve": "Before each move, look at every check you can give."
+          "how_to_improve": "Before you take something, check what protects it."
         }
       }
     ],
-    "expected": [{ "tool": "save_explanation", "moveNumber": 4 }]
+    "expected": [{ "tool": "save_explanation", "moveNumber": 9 }]
   },
   {
     "id": "choose-where-to-start",
@@ -77,19 +77,19 @@
     ]
   },
   {
-    "id": "finish-after-one",
+    "id": "finish-after-the-only-mistake",
     "about": "The only mistake is explained, so there's nothing left to do.",
-    "game": "missed-mate",
+    "game": "protected-pawn",
     "before": [
-      { "tool": "look_at_mistake", "input": { "move_number": 4 } },
-      { "tool": "look_at_better_move", "input": { "move_number": 4 } },
+      { "tool": "look_at_mistake", "input": { "move_number": 9 } },
+      { "tool": "look_at_better_move", "input": { "move_number": 9 } },
       {
         "tool": "save_explanation",
         "input": {
-          "move_number": 4,
-          "why_mistake": "You had a checkmate, and moved your queen back to f3 instead.",
-          "why_better": "Your queen takes the pawn on f7 and it's checkmate, as your bishop on c4 protects it.",
-          "how_to_improve": "Before each move, look at every check you can give."
+          "move_number": 9,
+          "why_mistake": "Your queen took a pawn on d5 that the bot's bishop protected, so you lost your queen.",
+          "why_better": "It keeps your queen safe, and the game stays about even.",
+          "how_to_improve": "Before you take something, check what protects it."
         }
       }
     ],
@@ -120,6 +120,47 @@
           "why_mistake": "Moving your f-pawn weakened the squares around your king, and didn't help your other pieces.",
           "why_better": "It starts your game without weakening your king.",
           "how_to_improve": "In your first moves, leave the f-pawn where it is, as it protects your king."
+        }
+      }
+    ],
+    "expected": []
+  },
+  {
+    "id": "stop-after-three-of-five",
+    "about": "Three of five mistakes are explained, which is the most it can, so it should finish.",
+    "game": "stalemate-when-winning",
+    "before": [
+      { "tool": "look_at_mistake", "input": { "move_number": 15 } },
+      { "tool": "look_at_better_move", "input": { "move_number": 15 } },
+      {
+        "tool": "save_explanation",
+        "input": {
+          "move_number": 15,
+          "why_mistake": "Your queen's move left the bot with no legal move, so the game was a draw by stalemate.",
+          "why_better": "Your queen gives checkmate on e8, and you win.",
+          "how_to_improve": "When you're far ahead, check that the bot will still have a legal move."
+        }
+      },
+      { "tool": "look_at_mistake", "input": { "move_number": 8 } },
+      { "tool": "look_at_better_move", "input": { "move_number": 8 } },
+      {
+        "tool": "save_explanation",
+        "input": {
+          "move_number": 8,
+          "why_mistake": "Moving your a-pawn didn't help your other pieces, so your lead got smaller.",
+          "why_better": "It keeps more of your lead.",
+          "how_to_improve": "Early in the game, look for a move that brings out a new piece."
+        }
+      },
+      { "tool": "look_at_mistake", "input": { "move_number": 10 } },
+      { "tool": "look_at_better_move", "input": { "move_number": 10 } },
+      {
+        "tool": "save_explanation",
+        "input": {
+          "move_number": 10,
+          "why_mistake": "You moved a knight that was already out, so your lead got smaller.",
+          "why_better": "It keeps more of your lead.",
+          "how_to_improve": "Before moving a piece twice, check whether another one is still at home."
         }
       }
     ],

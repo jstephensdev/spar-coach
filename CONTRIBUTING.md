@@ -79,7 +79,7 @@ Bugs start with a failing test too. Change a test only when the spec changes, ne
 
 ## Judging the coaching
 
-The tests can't show whether a real model's explanations are any good, so the evals run it on ten made-up games. Load the model in LM Studio first, then run:
+The tests can't show whether a real model's explanations are any good, so the evals run it on fourteen made-up games. Load the model in LM Studio first, then run:
 
 ```bash
 docker compose exec dev npm run evals
