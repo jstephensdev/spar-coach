@@ -90,7 +90,7 @@ test("a good answer gets full scores", async () => {
     "Moments kept": 1,
     "Key mistakes explained": 1,
     "Tool calls that worked": null,
-    "Stopped using tools when told": 1,
+    "Stopped using tools when told": null,
     "Under 10 seconds": 1,
     "Judged true": 1,
     "Judged specific": 1,
@@ -194,7 +194,7 @@ test("tool calls are scored, and so is using them after being told to stop", asy
 
   expect(scores).toMatchObject({
     "Tool calls that worked": 0.5,
-    "Stopped using tools when told": 2 / 3,
+    "Stopped using tools when told": 0,
     "Passed the first time": 0,
     "Passed in the end": 1,
   });

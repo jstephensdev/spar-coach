@@ -14,8 +14,8 @@ import { createFallback, type Fallback } from "./fallback";
 import { findMistakes, inOrder, type Mistake } from "./mistakeFinder";
 import type { Message, Model, Reply } from "./model";
 import { createResults, type Results } from "./results";
-import type { Line, Stockfish } from "./stockfish";
-import { createTools, describeLine, MAX_POSITIONS, type Tools } from "./tools";
+import type { Stockfish } from "./stockfish";
+import { createTools, describeFirstMove, describeLine, MAX_POSITIONS, type Tools } from "./tools";
 import { describeOutcome, describeTime } from "./words";
 
 /** How a run ended. */
@@ -155,7 +155,7 @@ type Run = { stockfish: Stockfish; model: Model; results: Results; time: Timer }
  */
 async function explain(game: FinishedGame, mistakes: Mistake[], run: Run) {
   const { stockfish, model, results, time } = run;
-  const tools = createTools(game, stockfish, results);
+  const tools = createTools(game, stockfish, results, mistakes);
 
   const aboutMistakes = firstMessages(game, mistakes, results);
   const wrong = await fixOnce(
@@ -295,8 +295,6 @@ function describeMistakes(
       const { after, lines } = results.get(resultId)!;
       const chess = new Chess();
       for (const move of after) chess.move(move);
-      const nameOnly = (line: Line) =>
-        describeLine({ ...line, moves: line.moves.slice(0, 1) }, player);
       const time = describeTime(timeLeftMs);
       const playedFacts =
         followed === "played"
@@ -304,14 +302,17 @@ function describeMistakes(
               `Move ${moveNumber}, with ${time} left. You played ${describeLine(played, player)}.`,
               describeMoves(chess, played.moves, player),
             ]
-          : [`Move ${moveNumber}, with ${time} left. You played ${nameOnly(played)}.`];
+          : [
+              `Move ${moveNumber}, with ${time} left. You played ${describeFirstMove(played, player)}.`,
+            ];
+      // The move played can be one of the best moves too, and it still gets only a name and a score.
       const betterFacts = lines.flatMap((line, index) =>
-        followed === "better"
+        followed === "better" && line.moves[0] !== played.moves[0]
           ? [
               `${index + 1}. ${describeLine(line, player)}`,
               describeMoves(chess, line.moves, player),
             ]
-          : [`${index + 1}. ${nameOnly(line)}`],
+          : [`${index + 1}. ${describeFirstMove(line, player)}`],
       );
       return [
         ...playedFacts,

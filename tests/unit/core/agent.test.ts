@@ -159,27 +159,34 @@ test("AGENT-01, FACT-01, FACT-05, FACT-06: each mistake comes with its facts, bi
 
 test("AGENT-09: what followed the move played is never shown with what would follow a better move", async () => {
   const { stockfish } = fakeStockfish();
-  const { model, turns } = fakeModel(answer(ROOK, QUEEN));
+  // It asks Stockfish about the mistake's own position before it answers the first question.
+  const { model, turns } = fakeModel(use(analyze(3)), answer(ROOK, QUEEN));
   const following: Stockfish = {
     ...stockfish,
+    // The move played is one of the best moves too.
     bestLines: async (moves, options) =>
       moves.length === 4
-        ? [{ score: { centipawns: 300 }, moves: ["a2a3", "h7h6"] }]
+        ? [
+            { score: { centipawns: 300 }, moves: ["a2a3", "h7h6"] },
+            { score: { centipawns: 0 }, moves: ["h5e5", "c6e5"] },
+          ]
         : stockfish.bestLines(moves, options),
-    scoreMove: async (moves, move) => ({
-      score: { centipawns: 0 },
-      moves: moves.length === 4 ? [move, "c6e5"] : [move],
-    }),
   };
 
   await coachGame(GAME, following, model);
 
-  const [wrong, better] = turns.map(({ messages }) => messages[1]!.content);
+  expect(turns).toHaveLength(3);
+  const wrong = turns[0]!.messages[1]!.content;
   expect(wrong).toContain("You played Qxe5+ (0.00), then Nxe5.\nWhat happens: your queen takes");
   expect(wrong).toMatch(/^1\. a3 \(\+3\.00\)$/m);
   expect(wrong).not.toContain("h6");
+  const found = toldBy(turns, 2);
+  expect(found).toMatch(/\n1\. a3 \(\+3\.00\)\n2\. Qxe5\+ \(0\.00\)$/);
+  const better = turns[2]!.messages[1]!.content;
   expect(better).toContain("You played Qxe5+ (0.00).\nThe position before it:");
-  expect(better).toContain("1. a3 (+3.00), then h6\nWhat happens: nothing is captured.");
+  expect(better).toContain(
+    "1. a3 (+3.00), then h6\nWhat happens: nothing is captured.\n2. Qxe5+ (0.00)",
+  );
   expect(better).not.toContain("Nxe5");
 });
 

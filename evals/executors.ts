@@ -44,7 +44,7 @@ export async function runTurn(
   if (turn.ask)
     messages.push({ role: "user", content: `${messages.pop()!.content}\n\n${turn.ask}` });
 
-  const tools = createTools(game, stockfish, results);
+  const tools = createTools(game, stockfish, results, mistakes);
   const recorded = record(model);
   try {
     await recorded.model.chat(messages, {

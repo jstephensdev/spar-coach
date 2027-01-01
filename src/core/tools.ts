@@ -2,7 +2,7 @@ import { Chess, type Color } from "chess.js";
 import { outcomeOf, type FinishedGame } from "./backup";
 import { describeMoves, MOVES_SHOWN } from "./describeMoves";
 import { describePosition } from "./describePosition";
-import { CLOSE_DEPTH, toReadable } from "./mistakeFinder";
+import { CLOSE_DEPTH, toReadable, type Mistake } from "./mistakeFinder";
 import type { FailedBy, Tool, ToolCall } from "./model";
 import type { Results } from "./results";
 import type { Line, Stockfish } from "./stockfish";
@@ -27,8 +27,13 @@ export type Tools = {
 /** Kept low so that a review is quick (AGENT-04). */
 export const MAX_POSITIONS = 4;
 
-/** The model's only two tools, for the chosen game (AGENT-02). */
-export function createTools(game: FinishedGame, stockfish: Stockfish, results: Results): Tools {
+/** The model's only two tools, for the chosen game (AGENT-02) and the mistakes it's asked about. */
+export function createTools(
+  game: FinishedGame,
+  stockfish: Stockfish,
+  results: Results,
+  mistakes: readonly Mistake[] = [],
+): Tools {
   let positions = 0;
   const hasPositionsLeft = () => positions < MAX_POSITIONS;
   return {
@@ -40,7 +45,7 @@ export function createTools(game: FinishedGame, stockfish: Stockfish, results: R
         if (!hasPositionsLeft()) {
           return failed(`you've asked about all ${MAX_POSITIONS} positions you can.`);
         }
-        const result = await analyzePosition(call.arguments, game, stockfish, results);
+        const result = await analyzePosition(call.arguments, game, stockfish, results, mistakes);
         if (result.askedStockfish) positions++;
         return result;
       }
@@ -91,6 +96,7 @@ async function analyzePosition(
   { moves: played, playerColor: player }: FinishedGame,
   stockfish: Stockfish,
   results: Results,
+  mistakes: readonly Mistake[],
 ): Promise<ToolResult> {
   let input: { move_number?: unknown; moves?: unknown } | null;
   try {
@@ -143,14 +149,17 @@ async function analyzePosition(
   const lines = found.map((line) => toReadable(chess, line));
   const id = results.save({ after: history.map((move) => move.san), lines });
   const turn = chess.turn() === player ? "your" : "the bot's";
+  // What would follow a better move is kept for the second question (AGENT-09).
+  const isMistake = !tries.length && mistakes.some(({ moveNumber }) => moveNumber === number);
   const text = [
     `Result ${id}. The position ${place}. It's ${turn} turn.`,
     position,
     "Stockfish's best moves here, with scores in pawns, where plus is good for you:",
-    ...lines.flatMap((line, index) => [
-      `${index + 1}. ${describeLine(line, player)}`,
-      describeMoves(chess, line.moves, player),
-    ]),
+    ...lines.flatMap((line, index) =>
+      isMistake
+        ? [`${index + 1}. ${describeFirstMove(line, player)}`]
+        : [`${index + 1}. ${describeLine(line, player)}`, describeMoves(chess, line.moves, player)],
+    ),
   ].join("\n");
   return { text, askedStockfish: true };
 }
@@ -172,6 +181,10 @@ export function describeLine({ score, moves }: Line, player: Color): string {
   const then = rest.length ? `, then ${rest.slice(0, MOVES_SHOWN).join(" ")}` : "";
   return `${move} (${describeScore(score, player)})${then}`;
 }
+
+/** The same, without the moves that follow, such as "Bb5 (+0.35)". */
+export const describeFirstMove = (line: Line, player: Color) =>
+  describeLine({ ...line, moves: line.moves.slice(0, 1) }, player);
 
 function describeGame(game: FinishedGame): string {
   const { moves, playerColor: player, outcome, mode, playerRating, botRating } = game;
