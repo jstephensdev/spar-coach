@@ -9,10 +9,13 @@ import { describeRun, readLastRun, saveRun, type Run } from "./history";
 
 type Named = { name: string; model: Model };
 
-/** Runs every case, one at a time, then saves the scores and gives them as text. */
+/**
+ * Runs every case, one at a time, then saves the scores and gives them as text. Without a judge,
+ * the explanations aren't judged, as the coach's model can't be relied on to judge its own.
+ */
 export async function runEvals(
   { games, turns }: { games: readonly GameCase[]; turns: readonly TurnCase[] },
-  { coach, judge, stockfish }: { coach: Named; judge: Named; stockfish: Stockfish },
+  { coach, judge, stockfish }: { coach: Named; judge?: Named; stockfish: Stockfish },
   folder: string,
 ): Promise<string> {
   const { last, skipped } = readLastRun(folder);
@@ -20,7 +23,7 @@ export async function runEvals(
   const run: Run = {
     date: new Date().toISOString(),
     model: coach.name,
-    judge: judge.name,
+    judge: judge?.name,
     // They differ a little for a game with only one or two mistakes.
     instructions: instructionsFor(MOST),
     isFinished: false,
@@ -65,14 +68,16 @@ export async function runEvals(
     throw new Error(`Every case failed, so nothing was saved. The first problem: ${why}`);
   }
 
-  // Only once the coach is done, as a computer that can hold one model at a time has to load the
-  // judge in its place, and the coach's next response would be slow.
-  console.log("Judging the explanations");
-  for (const [index, result] of cases.entries()) {
-    const one = games.find(({ id }) => result.kind === "game" && id === result.id);
-    if (!one) continue;
-    cases[index] = await judgeGame(result, one, judge.model);
-    save();
+  if (judge) {
+    // Wait until all the games are coached. Loading the judge may unload the coach's model, which
+    // would make its next response slow.
+    console.log("Judging the explanations");
+    for (const [index, result] of cases.entries()) {
+      const one = games.find(({ id }) => result.kind === "game" && id === result.id);
+      if (!one) continue;
+      cases[index] = await judgeGame(result, one, judge.model);
+      save();
+    }
   }
   run.isFinished = true;
   const saved = save();

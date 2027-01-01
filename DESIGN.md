@@ -91,4 +91,4 @@ The limits and the search depth are starting points, to be adjusted once a real 
 
 The model names the ID of the Stockfish result behind each better move, so [code can check it](docs/spec.md#checking-the-answer) and take the scores from the saved result.
 
-This confirms the recommended move and its scores. It doesn't check the explanation, including any other moves it mentions. Those are judged by the evals and by reading them.
+This confirms the recommended move and its scores. It doesn't check the explanation, including any other moves it mentions. Those are judged by reviewing what the model wrote in the evals.

@@ -25,7 +25,7 @@ async function findModel(env: Record<string, string | undefined>, prefix: "MODEL
 async function main() {
   const coach = await findModel(process.env, "MODEL");
   if (!coach) throw new Error("The evals need an AI model. Set one in .env, as in .env.example.");
-  const judge = (await findModel(process.env, "JUDGE")) ?? coach;
+  const judge = await findModel(process.env, "JUDGE");
   const stockfish = createStockfishPool(() => createStockfish(startEngine()));
   try {
     const cases = { games: GAMES, turns: TURNS };

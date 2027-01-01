@@ -120,7 +120,7 @@ The tests can't show whether a real model's answers are any good. The evals scor
 
 ### Evals
 
-The evals run the model in `.env` on made-up games, and score its tool calls, answers, speed and explanations.
+The evals run the model in `.env` on made-up games, and score its tool calls, answers and speed. They can score its explanations too, with a separate model as the judge.
 
 **Load the model in LM Studio first.** Otherwise it may only load when the first case starts, and the wait counts against that case: over 10 seconds is marked as slow, and over 60 scores zero. Then run:
 
@@ -133,7 +133,7 @@ docker compose exec dev npm run evals
 | Games | Ten made-up games in `evals/data/games.json`, such as a missed mate, a queen given away and a mistake made when short of time. Each lists the mistakes a good answer explains. A test checks that Stockfish finds them |
 | Single turns | One response at a time: does the model answer when it has the facts or can't use tools, and make the right call when it's asked to look something up? The coach's own instructions never ask for a tool, so these cases add a sentence that does. The coach's limit on analyzed positions applies here too |
 | Whole games | The coach's real code, from the game to the checked answer. It scores how often answers pass the checks the first time and in the end, how many moments are kept, whether the key mistakes are explained, whether tool calls work, and how many responses take under 10 seconds |
-| Judge | A model marks each explanation as true, specific and useful, or not, from everything the coach was told. It starts once all the games are coached, so that loading it doesn't slow the coach down. `JUDGE_URL`, `JUDGE_NAME`, `JUDGE_KEY` and `JUDGE_REASONING` choose another model for this. Otherwise the model judges its own, which is less reliable |
+| Judge | A model marks each explanation as true, specific and useful, or not, from everything the coach was told. It starts once all the games are coached, so that loading it doesn't slow the coach down. It only runs if `JUDGE_URL` and `JUDGE_NAME` are set. `JUDGE_KEY` and `JUDGE_REASONING` are optional |
 | Scores | Each run is saved in `private/evals/`, with everything the model wrote, and compared with the last one, over the cases that have a score in both. It's saved after every case, so stopping a run loses little. Nothing is sent to an outside service, except to the models in the settings |
 
 - **Not scored:** a case is listed but not scored if the model's service couldn't be used, or if Stockfish failed or missed the key mistake. Any other error from the service counts against the model.
@@ -144,11 +144,11 @@ To improve the coaching, change one thing, such as the instructions, and run the
 
 ### Reviewing the explanations
 
-The judge's scores, the ones starting with "Judged", aren't reliable when `google/gemma-4-e2b` judges its own explanations: it passes false ones. So after a run, ask an AI coding agent, such as Claude Code or Codex, to review it by these steps. No key is needed.
+`google/gemma-4-e2b` can't be relied on to judge its own explanations: it passes false ones. So after a run, ask an AI coding agent, such as Claude Code or Codex, to review it by these steps. No key is needed.
 
 1. Open the run in `private/evals/`. Each whole game has `facts`, which is everything the coach was told, and its explanations in `coaching.moments`. Each line of play in the facts has a "What happens" part, worked out by code.
 2. To compare runs, put all their explanations in one shuffled list that doesn't say which run each is from, and have the same reviewer mark them all. Leave out anything that gives the run away.
-3. Mark every explanation before looking at the judge's `verdicts`:
+3. Mark every explanation before looking at the judge's `verdicts`, if there are any:
    - **True:** everything it says fits the facts. If any of it goes against them, or claims a move or a threat that they don't support, it's false.
    - **Main point:** it says the main thing that happened, in any words. That's the first of these that applies:
      1. The move played allowed checkmate, or missed one.
@@ -165,7 +165,7 @@ The judge's scores, the ones starting with "Judged", aren't reliable when `googl
    - how many were **good**, which means true and, unless it's blank, with the main point
    - the totals for each mark
    - one row for each explanation
-   - how often the judge agreed
+   - how often the judge agreed, if there was one
 
 Compare percentages, and only between explanations marked by the same reviewer, as another one may be stricter. The agents can share the same blind spots, so a person reads a sample too: is it clear, and would it help in a game? That doesn't take expert chess knowledge.
 
