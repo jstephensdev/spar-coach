@@ -51,7 +51,7 @@ Why Spar Coach is built the way it is. See the [README](README.md) for what it i
 | Running it | The coach in Docker, reachable only from the same computer. LM Studio runs outside Docker | A repeatable setup that matches Spar, with nothing exposed to the network |
 | Development | A dev container runs the page and server from the source, and the checks and evals. It shares the project but not the private folder, and has its own reviews | Changes show as they're saved, without rebuilding the coach. Private files stay out of the dev server's reach, and unfinished code can't change real reviews |
 | Browser tests | They use a coach of their own | They never touch the player's container or saved reviews |
-| Judging the coaching | [Evals and a person](CONTRIBUTING.md#judging-the-coaching), apart from the tests | The evals need a real model, and their scores vary |
+| Judging the coaching | [Evals, then a review by an AI coding agent](CONTRIBUTING.md#judging-the-coaching), with a person checking the review, apart from the tests | The evals need a real model, and their scores vary. The small model can't judge its own explanations, and the review needs no key |
 | Build order | Everything the agent needs around it came first | The agent was added to an app that already worked |
 | License | GPL-3.0 | Matches Spar, whose code is reused, and allows Stockfish to be included |
 
