@@ -4,7 +4,7 @@
 
 [Spar](https://github.com/jstephensdev/spar), a chess app with a bot that adapts to your rating, lets you replay a game but doesn't say where it turned or why. Spar Coach reads a backup from Spar. Choose a finished game, and Stockfish finds your biggest mistakes, with a better move for each. If you connect an AI model, it picks the ones with the most useful lessons and explains them.
 
-> **Status:** it works, and it's still being improved. In [tests with a real model](CONTRIBUTING.md#first-results), most responses now take under 10 seconds and most of the advice is useful, but more than half of the explanations still say something wrong. Finding mistakes with Stockfish works without a model. See [what's next](#whats-next).
+> **Status:** it works, and it's still being improved. In [tests with a real model](CONTRIBUTING.md#results), most responses now take under 10 seconds and most of the advice is useful, but more than half of the explanations still say something wrong. Finding mistakes with Stockfish works without a model. See [what's next](#whats-next).
 
 ## Features
 

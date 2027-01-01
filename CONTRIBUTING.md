@@ -179,27 +179,40 @@ The judge is a model too, and can be wrong about chess. So the coach is also run
 
 Poor answers are fixed by changing the facts or instructions the model is given, or by using another model.
 
-### First results
+### Results
 
-December 31, 2026, with `google/gemma-4-e2b` in LM Studio on a Mac. It was one run, so treat small differences as chance.
+With `google/gemma-4-e2b` in LM Studio on a Mac, on the same ten made-up games. December 31 was one run, before any of the changes below. January 1 is the last two runs of that day, with the changes that were kept. Treat small differences as chance.
 
-| Measure | Result |
-|---|---|
-| Answers passing the checks (10 games) | 70% the first time, 90% after one fix |
-| Key mistakes explained | 80% |
-| Right tool call, in single turns that ask for one | 25% |
-| Tool calls in whole games | None made |
-| Responses under 10 seconds | None. Slowest in the evals: 30.8 seconds |
-| Judge: true, specific, useful | 100% each |
-| [Agent's review](#reviewing-the-explanations): true, specific, useful | 24%, 76%, 65% (of 17 explanations) |
+| Measure | December 31, 2026 | January 1, 2027 |
+|---|---|---|
+| Answers passing the checks the first time | 70% | 100% |
+| Answers passing in the end | 90% | 100% |
+| Key mistakes explained | 80% | 100% |
+| Right tool call, in single turns that ask for one | 1 of 4 | 1 of 8 |
+| Tool calls in whole games | None made | None made |
+| Responses under 10 seconds | None | 70% |
+| Slowest response | 30.8 seconds | 12.5 seconds |
+| [Agent's review](#reviewing-the-explanations): good | 3 of 17 (18%) | 17 of 42 (40%) |
+| Agent's review: true | 5 of 17 (29%) | 17 of 42 (40%) |
+| Agent's review: specific | 13 of 17 (76%) | 40 of 42 (95%) |
+| Agent's review: useful | 6 of 17 (35%) | 35 of 42 (83%) |
+
+Different reviewers marked the two dates, so compare the review rows with care.
+
+About the first run:
 
 - **Speed:** the goal is under 10 seconds a response. In the app, one took 50.1 seconds, close to the 60-second limit for a whole run.
 - **Explanations:** of 10 read against Stockfish's lines, 6 were false. They mixed up who was checkmating whom, named the wrong piece as lost, or claimed things the lines don't show.
-- **The judge can't be relied on:** it was the same model, and it passed all 10, including the 6 false ones.
+- **Review:** the table has its second review, which also marked "good". The first review marked 24% true, 76% specific and 65% useful.
+- **The judge can't be relied on:** it was the same model, and it marked every explanation true, specific and useful, including the false ones.
 - **Evals setup:** they couldn't build while the dev container was running. The evals build now has its own mode.
+
+What's been tried since, in order:
+
 - **Labeling each following move as the player's or the bot's didn't help:** 3 of 16 explanations were true, against 4 of 17 before. It was one run, so it was dropped as unproven, not shown to be harmful.
-- **Saying what happens in each line didn't make enough explanations true:** 10 of 34 over two runs, against 8 of 33 before, marked by the same reviewer. The target was half. More were specific (31 against 24) and useful (27 against 17). It's being tried again with other changes.
-- **Turning off the model's thinking was faster, but made its advice less useful:** with only that setting changed, 10 of 32 explanations gave useful advice, against 20 of 29 with thinking on, marked by the same reviewer. 13 of 32 were good, against 6 of 29, though that gap could be chance. Over 80% of responses took under 10 seconds, against none. Thinking stays off, and the advice needs improving another way.
+- **Saying what happens in each line helped explanations give the main point, but didn't make enough of them true:** 10 of 34 were true over two runs, against 8 of 33 in the two runs before, marked by the same reviewer. The target was half. More were specific (31 against 24) and useful (27 against 17). In a later review, 15 of 23 gave the main point, against 2 of 12 on December 31. It was kept alongside the later changes, but hasn't been tested on its own with the model's thinking off.
+- **Turning off the model's thinking was faster, but made its advice less useful:** with only that setting changed, 10 of 32 explanations gave useful advice, against 20 of 29 with thinking on, marked by the same reviewer. 13 of 32 were good, against 6 of 29, though that gap could be chance. Over 80% of responses took under 10 seconds, against none. Thinking stays off, and the advice needed improving another way.
+- **Accepting "Result A1" as the ID "A1" stopped explanations being lost:** the model often copies both words from the facts. With thinking off, all 20 games passed the checks in the end, against 17 of 20 before.
 - **Asking for one thing to check before moving made the advice more useful:** 35 of 42 explanations gave useful advice, against 16 of 38 before, marked by the same reviewer. A second, stricter one marked 29 against 7. About as many were good (17 of 42, against 15 of 38). The advice can sound alike, as much of it starts with "Before moving".
 
 ## Upgrading Stockfish
