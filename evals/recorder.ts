@@ -27,7 +27,7 @@ export type Response = {
 /** The same model, with what it's told and its responses, which grow as it's used. */
 export function record(model: Model) {
   const responses: Response[] = [];
-  /** The facts it was given: the coach's first message, then what its tools found. */
+  /** The facts it was given: the coach's message for each question, and what its tools found. */
   const facts: string[] = [];
   const recorder: Model = {
     async chat(messages, options) {
@@ -35,14 +35,14 @@ export function record(model: Model) {
       const response: Response = {
         ms: 0,
         canUseTools: options?.canUseTools ?? true,
-        // The coach writes to the model twice at most: at the start, and to have a fix made.
+        // The coach writes twice at most about each question: to ask it, and to have a fix made.
         isFix: lastReply >= 0 && messages.at(-1)!.role === "user",
         toolResults: messages
           .slice(lastReply + 1)
           .filter((message) => message.role === "tool")
           .map(({ content, failedBy }) => ({ text: content, failedBy })),
       };
-      if (!responses.length) facts.push(messages.at(-1)!.content);
+      if (lastReply < 0) facts.push(messages.at(-1)!.content);
       facts.push(
         ...response.toolResults
           .filter(({ failedBy }) => !failedBy)
