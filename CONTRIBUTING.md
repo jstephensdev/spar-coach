@@ -217,6 +217,7 @@ What's been tried since, in order:
 - **Telling the model not to invent losses didn't help:** in a small trial on four positions where nothing was captured after the move played, 14 of 16 explanations invented a loss, with or without the instruction. It was dropped without running the full evals. Most of the invented captures look like ones from the better moves' lines, so the model may be mixing the lines up.
 - **The model copies losses from the better moves' lines:** in a small trial on the same four positions, 15 of 15 explanations invented a loss with those lines shown, against 3 of 12 with them hidden. This only tested the cause. The lines are still needed to explain why a better move works, so they weren't removed.
 - **Asking about the move played and the better move separately stopped most invented losses:** in a small trial on the same four positions, they fell from 12 of 16 explanations to 2 of 12, and the typical wait rose from 9.8 to 12.4 seconds. The coach now asks two questions. Fewer explanations were marked entirely true (1 of 12, against 4 of 16) or useful (6 of 12, against 15 of 16), so those come next.
+- **Telling the model what the player missed didn't help enough:** in a small trial on two missed wins, 7 of 16 explanations of what went wrong mentioned the win when given an extra fact about it, against 0 of 16 without it. The target was 12. It wasn't built. The win is usually mentioned in why the better move works.
 
 ## Upgrading Stockfish
 
