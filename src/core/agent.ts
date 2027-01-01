@@ -51,7 +51,7 @@ ${describeChoice(mistakeCount)}
 For each one, explain:
 - what went wrong, using the moves that could follow
 - why the better move works
-- how to spot or avoid this mistake next time
+- one thing to check before moving that would have caught this mistake
 
 Speak to the player as "you". Be warm, honest and specific. Use plain words, and explain any chess term you use. Keep each part to two or three sentences. Mention time only if being short of it mattered.
 

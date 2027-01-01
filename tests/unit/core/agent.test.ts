@@ -167,6 +167,16 @@ test("ANSWER-01, ANSWER-05: the model is asked for only as many moments as there
   expect(forTwo).toContain("with two moments:");
 });
 
+test("ANSWER-02: the model is asked for something to check before moving", async () => {
+  const { model, turns } = fakeModel(answer(ROOK, QUEEN));
+
+  await coachGame(GAME, fakeStockfish().stockfish, model);
+
+  expect(turns[0]!.messages[0]!.content).toContain(
+    "- one thing to check before moving that would have caught this mistake",
+  );
+});
+
 test("FACT-01: the model is shown at most seven of the moves that follow", async () => {
   const { stockfish } = fakeStockfish();
   const long = "h5f3 g8f6 b1c3 f8b4 f1c4 e8g8 g1e2 d7d6 e1g1 c8g4".split(" ");

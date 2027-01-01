@@ -107,6 +107,16 @@ test("CHECK-01: the format has no real-looking ID or move that could be copied",
   expect(answerFormat(3)).not.toMatch(/"[KQRBN]?[a-h][1-8]"/);
 });
 
+test("ANSWER-02: the format asks for something to check before moving", () => {
+  const example = JSON.parse(answerFormat(3).match(/\{[^]*\}/)![0]) as {
+    moments: { how_to_improve: string }[];
+  };
+
+  expect(example.moments[0]!.how_to_improve).toBe(
+    "One thing to check before moving that would have caught this mistake.",
+  );
+});
+
 test.each([
   [1, "with one moment:"],
   [2, "with two moments:"],

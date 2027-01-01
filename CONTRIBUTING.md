@@ -200,6 +200,7 @@ December 31, 2026, with `google/gemma-4-e2b` in LM Studio on a Mac. It was one r
 - **Labeling each following move as the player's or the bot's didn't help:** 3 of 16 explanations were true, against 4 of 17 before. It was one run, so it was dropped as unproven, not shown to be harmful.
 - **Saying what happens in each line didn't make enough explanations true:** 10 of 34 over two runs, against 8 of 33 before, marked by the same reviewer. The target was half. More were specific (31 against 24) and useful (27 against 17). It's being tried again with other changes.
 - **Turning off the model's thinking was faster, but made its advice less useful:** with only that setting changed, 10 of 32 explanations gave useful advice, against 20 of 29 with thinking on, marked by the same reviewer. 13 of 32 were good, against 6 of 29, though that gap could be chance. Over 80% of responses took under 10 seconds, against none. Thinking stays off, and the advice needs improving another way.
+- **Asking for one thing to check before moving made the advice more useful:** 35 of 42 explanations gave useful advice, against 16 of 38 before, marked by the same reviewer. A second, stricter one marked 29 against 7. About as many were good (17 of 42, against 15 of 38). The advice can sound alike, as much of it starts with "Before moving".
 
 ## Upgrading Stockfish
 

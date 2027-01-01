@@ -18,7 +18,7 @@ export const answerFormat = (
       "better_move": "The better move.",
       "why_mistake": "What went wrong.",
       "why_better": "Why the better move works.",
-      "how_to_improve": "How to spot or avoid this next time."
+      "how_to_improve": "One thing to check before moving that would have caught this mistake."
     }
   ]
 }
