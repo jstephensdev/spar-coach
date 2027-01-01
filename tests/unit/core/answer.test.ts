@@ -1,6 +1,6 @@
 import { Chess } from "chess.js";
 import { expect, test } from "vitest";
-import { ANSWER_FORMAT, checkAnswer } from "../../../src/core/answer";
+import { answerFormat, checkAnswer } from "../../../src/core/answer";
 import type { Mistake } from "../../../src/core/mistakeFinder";
 import { createResults } from "../../../src/core/results";
 import type { Line, Score } from "../../../src/core/stockfish";
@@ -95,11 +95,25 @@ test("ANSWER-01, ANSWER-02, ANSWER-03: an answer that passes gives each moment, 
 });
 
 test("CHECK-01: the format given to the model has every part that's checked", () => {
-  const example = JSON.parse(ANSWER_FORMAT.match(/\{[^]*\}/)![0]) as {
+  const example = JSON.parse(answerFormat(3).match(/\{[^]*\}/)![0]) as {
     moments: object[];
   };
 
   expect(Object.keys(example.moments[0]!)).toEqual(Object.keys(QUEEN));
+});
+
+test("CHECK-01: the format has no real-looking ID or move that could be copied", () => {
+  expect(answerFormat(3)).not.toMatch(/"A\d+"/);
+  expect(answerFormat(3)).not.toMatch(/"[KQRBN]?[a-h][1-8]"/);
+});
+
+test.each([
+  [1, "with one moment:"],
+  [2, "with two moments:"],
+  [3, "with two or three moments:"],
+  [5, "with two or three moments:"],
+])("ANSWER-01: for %i found, the format asks for an answer %s", (mistakeCount, expected) => {
+  expect(answerFormat(mistakeCount)).toContain(expected);
 });
 
 test.each([
@@ -163,8 +177,15 @@ test.each([[null], ["Move 7"], [7]])("CHECK-01: a moment that's %j fails", (mome
   expect(problems.length).toBeGreaterThan(0);
 });
 
-test("CHECK-02: an ID that doesn't exist fails", () => {
-  const { moments, problems } = checkRook({ result_id: "A9" });
+test.each(["Result A2", "result A2"])("CHECK-01: the ID can be written as %j", (result_id) => {
+  const { moments, problems } = checkRook({ result_id });
+
+  expect(moments.map((moment) => moment.moveNumber)).toEqual([3, 7]);
+  expect(problems).toEqual([]);
+});
+
+test.each(["A9", "Result A9"])("CHECK-02: an ID that doesn't exist fails: %j", (result_id) => {
+  const { moments, problems } = checkRook({ result_id });
 
   expect(moments).toHaveLength(1);
   expect(problems).toEqual(["Moment 2: there's no result A9. The result for move 7 is A2."]);

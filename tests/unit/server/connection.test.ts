@@ -75,6 +75,23 @@ test("PAGE-02: a model that its service lists is connected", async () => {
   });
 });
 
+test.each([
+  ["set", "none", "none"],
+  ["set, with spaces around it", " none ", "none"],
+  ["blank", " ", undefined],
+  ["missing", undefined, undefined],
+])("MODEL-04: with MODEL_REASONING %s, %j is sent as %j", async (_, MODEL_REASONING, expected) => {
+  const service = serviceGives(json({ choices: [{ message: { content: "Hi" } }] }));
+
+  await connect({ ...LOCAL, MODEL_REASONING }).coach!.model.chat([
+    { role: "user", content: "Hello" },
+  ]);
+
+  const sent = JSON.parse(String(service.mock.calls[0]![1]!.body)) as Record<string, unknown>;
+  expect(sent.reasoning_effort).toBe(expected);
+  expect("reasoning_effort" in sent).toBe(expected !== undefined);
+});
+
 const NOT_REACHED = /^It can't be reached\. Check that LM Studio, or whatever runs it, is on/;
 const NO_LIST = /^Its service didn't give a list of models\. Check MODEL_URL/;
 

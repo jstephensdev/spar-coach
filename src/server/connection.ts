@@ -33,7 +33,8 @@ export function connect(env: Record<string, string | undefined>): Connection {
     };
   }
 
-  const settings: ModelSettings = { url, name, key: env.MODEL_KEY };
+  const reasoning = env.MODEL_REASONING?.trim();
+  const settings: ModelSettings = { url, name, key: env.MODEL_KEY, reasoning };
   const { hostname } = new URL(url);
   return {
     coach: {

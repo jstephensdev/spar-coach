@@ -1,7 +1,26 @@
 // Words the model and the page both use. Nothing here may need Node, as the page runs in a browser.
-import type { Color } from "chess.js";
+import type { Color, PieceSymbol } from "chess.js";
 import type { Mode, Outcome } from "./backup";
 import type { Score } from "./stockfish";
+
+/** Strongest first. */
+export const PIECES: [type: PieceSymbol, name: string][] = [
+  ["k", "king"],
+  ["q", "queen"],
+  ["r", "rook"],
+  ["b", "bishop"],
+  ["n", "knight"],
+  ["p", "pawn"],
+];
+
+/** How many there are of each, strongest first, such as "a bishop" and "2 pawns". */
+export function countPieces(pieces: readonly PieceSymbol[]): string[] {
+  return PIECES.flatMap(([type, name]) => {
+    const count = pieces.filter((piece) => piece === type).length;
+    if (!count) return [];
+    return count > 1 ? `${count} ${name}s` : `a ${name}`;
+  });
+}
 
 /** In pawns, or as a forced mate, which is never a number of pawns (FACT-02). */
 export function describeScore(score: Score, player: Color, decimals = 2): string {

@@ -73,7 +73,7 @@ This is optional. The example settings are for `google/gemma-4-e2b` in [LM Studi
 
 The line above your games says whether the model is connected, and what to do if it isn't.
 
-**To use another model,** change its address and name in `.env`, and add a key if it needs one. Any service with an OpenAI-style API should work. If it isn't on your computer, the game you choose is sent to it, and the page tells you before you choose one.
+**To use another model,** change its address and name in `.env`, and add a key if it needs one. `MODEL_REASONING=none` turns off the model's thinking, so that it answers much sooner. Remove that line if the service refuses it. Any service with an OpenAI-style API should work. If it isn't on your computer, the game you choose is sent to it, and the page tells you before you choose one.
 
 ## Documentation
 

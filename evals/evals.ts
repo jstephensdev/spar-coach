@@ -1,6 +1,6 @@
-import { firstMessages } from "../src/core/agent";
+import { instructionsFor } from "../src/core/agent";
+import { MOST } from "../src/core/answer";
 import type { Model } from "../src/core/model";
-import { createResults } from "../src/core/results";
 import type { Stockfish } from "../src/core/stockfish";
 import type { GameCase, TurnCase } from "./dataset";
 import { messageOf } from "./errors";
@@ -21,7 +21,8 @@ export async function runEvals(
     date: new Date().toISOString(),
     model: coach.name,
     judge: judge.name,
-    instructions: firstMessages(games[0]!.game, [], createResults())[0]!.content,
+    // They differ a little for a game with only one or two mistakes.
+    instructions: instructionsFor(MOST),
     isFinished: false,
     cases,
   };
