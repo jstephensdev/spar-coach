@@ -86,7 +86,7 @@ docker compose exec dev npm run evals
 ```
 
 - **Single turns** check that it picks the right tool, or finishes when there's nothing left to do.
-- **Whole games** check that it uses its tools, explains the key mistakes and is quick.
+- **Whole games** check that it uses its tools and explains the key mistakes. They also time its responses.
 - **A judge** can mark the explanations if `JUDGE_URL` and `JUDGE_NAME` are set. Use a different model, as `google/gemma-4-e2b` passes its own false explanations.
 
 Each run is saved in `private/evals/` and compared with the last. Change one thing at a time, and run them twice before keeping it, as a small difference can be chance. If you change a case, give it a new ID.
@@ -102,24 +102,18 @@ Only compare scores from the same reviewer, as another may be stricter.
 
 ### Results
 
-With `google/gemma-4-e2b` on the ten made-up games, on January 1, 2027. "Before" is two runs of the old design, "Agent loop" is one run of the current one, and "Even trades" is two runs after the tools began to say when a trade is even.
+One run of the nine single turns with `google/gemma-4-e2b`, with thinking on, on January 1, 2027. The model made the right call in **7 of 9**.
 
-| Measure | Before | Agent loop | Even trades |
-|---|---|---|---|
-| Games where the model used its tools | None | 10 of 10 | 20 of 20 |
-| Key mistakes explained | 100% | 100% | 100% |
-| Slowest response | 12.5 seconds | 3.9 seconds | 4.7 seconds |
-| Explanations that were true | 17 of 42 (40%) | 8 of 19 (42%) | 18 of 36 (50%) |
-| Explanations that called an even trade a gain | Not counted | 9 of 19 | 3 of 36 |
+| Type | Right |
+|---|---|
+| Golden | 3 of 4 |
+| Secondary | 2 of 2 |
+| Negative | 2 of 3 |
 
-One AI agent marked the last two columns, knowing which was which, and nobody has checked its marks. The rise from 42% to 50% is too small to tell from chance with this few explanations. Most of the explanations that are still false get the captures wrong.
+- When a save failed because a part was empty, it said the explanation was saved instead of saving it again.
+- After three explanations, it looked at another mistake instead of finishing.
 
-What earlier runs showed:
-
-- Given every fact at the start, the model never used its tools.
-- Shown both lines of play together, it told captures from one as if they were in the other.
-- Turning its thinking off made it much faster, and no fewer explanations were good.
-- Asking for one thing to check before moving made the advice more useful.
+This doesn't measure whether its explanations are true. Many of them still aren't.
 
 ## Upgrading
 

@@ -4,7 +4,7 @@
 
 Spar Coach reads a backup from [Spar](https://github.com/jstephensdev/spar), a chess app with a bot that adapts to your rating. Choose a finished game, and Stockfish finds your biggest mistakes, with a better move for each. If you connect an AI model, it picks the ones with the most useful lessons and explains them.
 
-> **Status:** it works, but in [tests with a real model](CONTRIBUTING.md#results), more than half of the explanations still said something wrong. Finding mistakes with Stockfish works without a model.
+> **Status:** it works, but the AI model's explanations are often wrong. In [tests with a real model](CONTRIBUTING.md#results), it took the right next step in 7 of 9 situations. Finding mistakes with Stockfish works without a model.
 
 ## Features
 
@@ -72,7 +72,7 @@ The line above your games says whether the model is connected, and what to do if
 
 **To use another model,** change its address and name in `.env`, and add a key if it needs one. It needs an OpenAI-style API and has to support tools. If it isn't on your computer, the game you choose is sent to it, and the page tells you first.
 
-`MODEL_REASONING=none` turns off the model's thinking, so that it answers much sooner. Each review has a one-minute limit. Remove that line if the service refuses it.
+The model may think before it answers, which takes longer. To turn that off, add `MODEL_REASONING=none` to `.env`. Each review has a one-minute limit.
 
 ## Documentation
 
@@ -82,7 +82,7 @@ The line above your games says whether the model is connected, and what to do if
 
 ## What's next
 
-- **Make more of the explanations true.** Most of the false ones call an even trade a win.
+- **Make more of the explanations true,** and measure that reliably.
 - **Read the coaching on real games,** not only made-up ones.
 - **Try it on Linux and Windows.** It has only been run on a Mac so far.
 
