@@ -189,6 +189,7 @@ December 31, 2026, with `google/gemma-4-e2b` in LM Studio on a Mac. It was one r
 - **Explanations:** of 10 read against Stockfish's lines, 6 were false. They mixed up who was checkmating whom, named the wrong piece as lost, or claimed things the lines don't show.
 - **The judge can't be relied on:** it was the same model, and it passed all 10, including the 6 false ones.
 - **Evals setup:** they couldn't build while the dev container was running. The evals build now has its own mode.
+- **Labeling each following move as the player's or the bot's didn't help:** 3 of 16 explanations were true, against 4 of 17 before. It was one run, so it was dropped as unproven, not shown to be harmful.
 
 ## Upgrading Stockfish
 
