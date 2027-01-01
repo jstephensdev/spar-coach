@@ -113,7 +113,7 @@ One run of the nine single turns with `google/gemma-4-e2b`, with thinking on, on
 - When a save failed because a part was empty, it said the explanation was saved instead of saving it again.
 - After three explanations, it looked at another mistake instead of finishing.
 
-This doesn't measure whether its explanations are true. Many of them still aren't.
+This doesn't measure whether its explanations are true. That hasn't been reliably measured yet.
 
 ## Upgrading
 
