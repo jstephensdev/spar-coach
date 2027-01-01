@@ -371,7 +371,8 @@ const run = (name: string, reply: Reply | Error) =>
 
 test("a run is saved, and the next one is compared with it", async () => {
   const first = await run("one", HALF);
-  await new Promise((resolve) => setTimeout(resolve, 5)); // The files are named by the time.
+  // Wait, so that the next run's file gets a different name.
+  await new Promise((resolve) => setTimeout(resolve, 5));
   const second = await run("two", GOOD);
 
   expect(first).not.toContain("Compared with");
@@ -386,6 +387,22 @@ test("a run is saved, and the next one is compared with it", async () => {
     cases: [{ kind: "turn" }, { kind: "game", coaching: { kind: "explained" } }],
   });
   expect(last!.instructions).toContain("chess coach");
+});
+
+test("without a judge, the explanations aren't judged, and the other scores are still compared", async () => {
+  await run("one", HALF);
+  // Wait, so that the next run's file gets a different name.
+  await new Promise((resolve) => setTimeout(resolve, 5));
+  const coach = { name: "one", model: fakeModel(GOOD).model };
+
+  const text = await runEvals({ games: [GAME], turns: [] }, { coach, stockfish }, folder);
+
+  expect(text).toContain("Judge: none, so the explanations weren't judged");
+  expect(text).toMatch(/Passed in the end +100% {2}\(up 100 over 1 case\)/);
+  expect(text).not.toContain("Judged ");
+  const { last } = readLastRun(folder);
+  expect(last).toMatchObject({ isFinished: true, cases: [{ coaching: { kind: "explained" } }] });
+  expect(last).not.toHaveProperty("judge");
 });
 
 test("if the model never replies, nothing is saved", async () => {
@@ -511,7 +528,8 @@ test("a judge's outage is reported, and that run isn't compared with", async () 
       judge: { name: "judge", model: fakeModel(verdict(true), reply).model },
     };
     const text = await runEvals({ games: [GAME], turns: [] }, { ...models, stockfish }, folder);
-    await new Promise((resolve) => setTimeout(resolve, 5)); // The files are named by the time.
+    // Wait, so that the next run's file gets a different name.
+    await new Promise((resolve) => setTimeout(resolve, 5));
     return text;
   };
 

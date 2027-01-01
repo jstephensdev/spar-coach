@@ -8,7 +8,8 @@ export type Run = {
   /** As an ISO date. */
   date: string;
   model: string;
-  judge: string;
+  /** Missing if the explanations weren't judged. */
+  judge?: string;
   /** What the model was told, as changing it is the main thing that changes the scores. */
   instructions: string;
   /** It's saved after every case, so one that was stopped is missing some, or the judge's scores. */
@@ -71,7 +72,8 @@ const TITLES = { turn: "Single turns", game: "Whole games" };
 
 /** The scores as text, each with how it has changed since the last run. */
 export function describeRun(run: Run, last?: Run, skipped = 0): string {
-  const lines: string[] = [`Model: ${run.model}`, `Judge: ${run.judge}`];
+  const judgeDescription = run.judge ?? "none, so the explanations weren't judged";
+  const lines: string[] = [`Model: ${run.model}`, `Judge: ${judgeDescription}`];
   if (run.judge === run.model) {
     lines.push("The model judged its own explanations, so don't rely on those scores alone.");
   }
