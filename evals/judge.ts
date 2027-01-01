@@ -1,5 +1,5 @@
 import type { Color } from "chess.js";
-import { readLast, type Moment } from "../src/core/answer";
+import type { Moment } from "../src/core/answer";
 import { UnavailableError, type Model } from "../src/core/model";
 import { describeLine } from "../src/core/tools";
 import { share, type Scores } from "./scorers";
@@ -62,6 +62,37 @@ export async function judgeMoment(
     if (error instanceof UnavailableError) throw error;
     return undefined;
   }
+}
+
+/** The last JSON object in the text that `read` can use, as `read` gives it. */
+function readLast<Found>(
+  text: string,
+  read: (json: string) => Found | undefined,
+): Found | undefined {
+  let found: Found | undefined;
+  let start = text.indexOf("{");
+  while (start >= 0) {
+    const json = objectAt(text, start);
+    const value = json ? read(json) : undefined;
+    if (value !== undefined) found = value;
+    // An answer is skipped as a whole. Anything else may still have one inside or after it.
+    start = text.indexOf("{", json && value !== undefined ? start + json.length : start + 1);
+  }
+  return found;
+}
+
+/** The text from this brace to the one that closes it, or nothing if none does. */
+function objectAt(text: string, start: number): string | undefined {
+  // Whole strings are matched too, so that braces inside them don't count.
+  const parts = /"(?:\\.|[^"\\])*"|[{}]/g;
+  parts.lastIndex = start;
+  let depth = 0;
+  for (let part = parts.exec(text); part; part = parts.exec(text)) {
+    if (part[0] === "{") depth++;
+    else if (part[0] === "}") depth--;
+    if (depth === 0) return text.slice(start, parts.lastIndex);
+  }
+  return undefined;
 }
 
 function readVerdict(json: string, moveNumber: number): Verdict | undefined {

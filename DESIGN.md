@@ -32,13 +32,14 @@ Why Spar Coach is built the way it is. See the [README](README.md) for what it i
 | Checking the model | Each time the games are shown, the server asks the model's service for its list of models, and waits up to 3 seconds. Coaching can still start if that fails | It's quick and doesn't make the model write anything. A wrong address, key or name is found before a game is chosen |
 | Finding mistakes | Code finds the five biggest mistakes before the agent starts | Stockfish finds them in seconds, so the model can spend its time on explaining them |
 | Analysis speed | Four copies of Stockfish share the work: a quick pass over the whole game, then a closer look at the biggest mistakes | In timings on three made-up 40-move games, both passes together took about 2.5 to 3.5 seconds. The quick pass, at depth 14, chose 14 of the 15 mistakes that a depth 18 search chose |
-| Reasons | The model is given the line that punishes the move played, and the line that follows the better move, in two separate questions. Code also says what happens in each line | A score says that a move was bad, but only the moves that follow show why. Shown both lines at once, the model [told captures from one as if they were in the other](CONTRIBUTING.md#results). It also makes mistakes when it has to work out the captures and checkmates itself |
+| Agent | The model works in a loop. It chooses which mistakes to look at, looks up the facts with tools, saves each explanation, and decides when it's finished | Given every fact at the start and told to answer with only JSON, it [never used a tool in a whole game](CONTRIBUTING.md#results). Now it has a reason to |
+| Reasons | The model looks up the line that punishes the move played, and the line that follows the better move, with a separate tool for each. Code also says what happens in each line | A score says that a move was bad, but only the moves that follow show why. Shown both lines at once, the model [told captures from one as if they were in the other](CONTRIBUTING.md#results). Separate, labeled results may not be enough to stop that, so the evals check for it. It also makes mistakes when it has to work out the captures and checkmates itself |
 | Advice | Written by the model for each position, with no preset list of mistake types or tips | The mistakes aren't known until Stockfish has looked at the game |
 | Choosing mistakes | The model picks the two or three with the most useful lessons, not only the biggest | The biggest mistake isn't always the one worth learning from |
-| Showing explanations | The review opens once the mistakes and explanations are both ready | One screen, and nothing changes while it's being read. The player waits for the model, so its responses have to be quick |
+| Showing explanations | The review opens once the mistakes and explanations are both ready | One screen, and nothing changes while it's being read. The player waits for the model, so the whole run has to be quick |
 | Saved reviews | Files in `private/reviews/`, one per game, named by its Spar ID | Files are kept when browser data is cleared or the coach's container is replaced, and work with any browser |
 | Reviewing again | Only when the player asks | It takes time and can give a different explanation. The button is there for a weak explanation, or after changing the model |
-| Agent access | Reads the chosen game and asks Stockfish about positions. The server saves the review, not the agent | A bad answer can't damage anything |
+| Agent access | Looks up the chosen game's mistakes, asks Stockfish about other moves, and keeps its explanations in memory until the run ends. The server saves the review, not the agent | The agent can't change games, files or saved reviews, so a mistake it makes can only affect its own explanations |
 | Language | TypeScript throughout | The same language as Spar, so its code can be reused, and the types are shared by every part. Speed isn't a concern, as Stockfish and the model do the heavy work |
 | Code from Spar | The backup reader, Stockfish client, game list, board, move list, robot and styles are copied and adapted | They already work and are tested. Copying keeps the two apps separate, but a change to Spar's backup format has to be matched here |
 | Outside data | Backups, tool calls and the model's answers are checked when they arrive | TypeScript's types aren't enforced while the program runs |
@@ -61,34 +62,28 @@ Why Spar Coach is built the way it is. See the [README](README.md) for what it i
 ```text
 Spar backup ──> web page ──> server ──> mistake finder ──> agent loop ──> AI model
                                               │                │          (LM Studio by default)
-                                              │                ├── get_game
-                                              │                └── analyze_position
-                                              │                          │
-                                              └──────> Stockfish <───────┘
+                                              │                ├── look_at_mistake
+                                              │                ├── look_at_better_move
+                                              │                ├── save_explanation
+                                              │                └── try_move
+                                              │                       │
+                                              └─────> Stockfish <─────┘
 ```
 
 - **Web page:** loads a backup, lists its finished games, and shows the answer next to the moves.
 - **Server:** passes the page's requests to the core library, sends back the answer, and saves and reopens reviews.
 - **Core library:** checks the backup, runs the two steps below and checks the answer. It contains no React and doesn't depend on `server/` or `web/`, so tests use it directly.
 - **Mistake finder:** plain code that uses Stockfish to list the player's biggest mistakes, each with the lines that show why.
-- **Agent loop:** gives the model that list, runs the tools it asks for, returns the results, and repeats until there's an answer or a limit is reached. Its instructions are in `src/core/agent.ts`.
+- **Agent loop:** gives the model a short version of that list, runs the tools it asks for, returns the results, and repeats until it replies without using one or a limit is reached. Its instructions are in `src/core/agent.ts`.
 
 ### Tools
 
-`get_game` gives the chosen game's moves, clock times, result, difficulty and ratings. `analyze_position` takes a move number and any moves to try from there, and code sets up the position, so the model never has to list the game's moves. Results are kept short, so each turn is quicker and uses less memory.
-
-The rules for both, including bad calls, are under [Agent](docs/spec.md#agent) in the spec.
+Each of the [four tools](docs/spec.md#agent) has one job and as little to fill in as possible. In the evals, the model could usually ask about one move, but never about two in a row. Results are kept short, so each turn is quicker.
 
 ### Limits
 
-The coach should feel quick, so the aim is for **each response to take under 10 seconds**. The [limits on turns and positions](docs/spec.md#agent) are low for that reason: the model can test fewer ideas, but it already starts with Stockfish's best moves for each mistake. If responses take longer than that, the design needs to change. The time limit for a whole run is a hard stop, not the expected wait.
-
-On the last turn, the tools are still listed in the request but marked as not to be used, as removing them could make the model read the whole conversation again. With one response for the second question, and one chance to fix each answer, that's six responses at most.
-
-The limits and the search depth are starting points, to be adjusted once a real model has been tried.
+**A whole run should take under a minute**, including finding the mistakes. The model decides when it's finished, so the other [limits](docs/spec.md#agent) only stop a run that's stuck. They can be adjusted from the evals.
 
 ### Checking the answer
 
-The model names the ID of the Stockfish result behind each better move, so [code can check it](docs/spec.md#checking-the-answer) and take the scores from the saved result.
-
-This confirms the recommended move and its scores. It doesn't check the explanation, including any other moves it mentions. Those are judged by reviewing what the model wrote in the evals.
+Code fills in the better move and scores, and [checks](docs/spec.md#checking-the-answer) that each explanation is for a listed mistake and has every part. It can't check that an explanation is true. That's judged by reviewing what the model wrote in the evals.

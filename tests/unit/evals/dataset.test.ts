@@ -43,17 +43,28 @@ test.each(GAMES)(
   20_000,
 );
 
-test.each(TURNS.filter(({ expected }) => expected !== "answer"))(
-  "$id: the call it expects is one that works",
-  async ({ game: id, expected }) => {
-    if (expected === "answer") return;
+test.each(TURNS)(
+  "$id: its calls are ones that work",
+  async ({ game: id, before, expected }) => {
     const { game } = GAMES.find((one) => one.id === id)!;
-    const input = { move_number: expected.moveNumber, moves: expected.moves };
-    const call = { id: "c1", name: expected.tool, arguments: JSON.stringify(input) };
+    const tools = createTools(
+      game,
+      stockfish,
+      await findMistakes(game, stockfish, createResults()),
+    );
+    const run = (name: string, input: object) =>
+      tools.run({ id: "c1", name, arguments: JSON.stringify(input) });
 
-    const { text } = await createTools(game, stockfish, createResults()).run(call);
-
-    expect(text).not.toMatch(/^Error/);
+    for (const { tool, input } of before) {
+      const { text } = await run(tool, input);
+      // An empty part is the one mistake a case makes on purpose.
+      if (!text.endsWith("can't be empty.")) expect(text).not.toMatch(/^Error/);
+    }
+    for (const { tool, moveNumber } of expected) {
+      const parts = { why_mistake: "Why.", why_better: "Why.", how_to_improve: "How." };
+      const { text } = await run(tool, { move_number: moveNumber, ...parts });
+      expect(text).not.toMatch(/^Error/);
+    }
   },
   20_000,
 );

@@ -1,18 +1,15 @@
 import { Chess, type Color } from "chess.js";
-import { outcomeOf, type FinishedGame } from "./backup";
+import { MOST, type Moment } from "./answer";
+import type { FinishedGame } from "./backup";
 import { describeMoves, MOVES_SHOWN } from "./describeMoves";
-import { describePosition } from "./describePosition";
 import { CLOSE_DEPTH, toReadable, type Mistake } from "./mistakeFinder";
 import type { FailedBy, Tool, ToolCall } from "./model";
-import type { Results } from "./results";
 import type { Line, Stockfish } from "./stockfish";
-import { describeOutcome, describeScore, describeTime, DIFFICULTIES } from "./words";
+import { describeScore, describeTime } from "./words";
 
 export type ToolResult = {
   /** What the model is told. A mistake in the call is told to it too (AGENT-03). */
   text: string;
-  /** Whether this used up one of the positions it can ask about (AGENT-07). */
-  askedStockfish: boolean;
   /** Missing if it worked. */
   failedBy?: FailedBy;
 };
@@ -20,156 +17,213 @@ export type ToolResult = {
 export type Tools = {
   list: Tool[];
   run: (call: ToolCall) => Promise<ToolResult>;
-  /** Whether it can ask about any more positions. */
-  hasPositionsLeft: () => boolean;
+  /** The explanations kept so far, in the order played, and how many failed and weren't fixed. */
+  saved: () => { moments: Moment[]; leftOut: number };
 };
 
-/** Kept low so that a review is quick (AGENT-04). */
-export const MAX_POSITIONS = 4;
+/** How many moves `try_move` can ask Stockfish about (AGENT-04). */
+export const MAX_TRIES = 4;
 
-/** The model's only two tools, for the chosen game (AGENT-02) and the mistakes it's asked about. */
-export function createTools(
-  game: FinishedGame,
-  stockfish: Stockfish,
-  results: Results,
-  mistakes: readonly Mistake[] = [],
-): Tools {
-  let positions = 0;
-  const hasPositionsLeft = () => positions < MAX_POSITIONS;
-  return {
-    list: [GET_GAME, ANALYZE_POSITION],
-    hasPositionsLeft,
-    async run(call) {
-      if (call.name === GET_GAME.name) return withoutStockfish(describeGame(game));
-      if (call.name === ANALYZE_POSITION.name) {
-        if (!hasPositionsLeft()) {
-          return failed(`you've asked about all ${MAX_POSITIONS} positions you can.`);
-        }
-        const result = await analyzePosition(call.arguments, game, stockfish, results, mistakes);
-        if (result.askedStockfish) positions++;
-        return result;
-      }
-      return failed(
-        `there's no tool called ${call.name}. Use ${GET_GAME.name} or ${ANALYZE_POSITION.name}.`,
-      );
-    },
-  };
-}
+const MOVE_NUMBER = { type: "integer", description: "The mistake's move number, from the list." };
 
-const GET_GAME: Tool = {
-  name: "get_game",
+const LOOK_AT_MISTAKE: Tool = {
+  name: "look_at_mistake",
   description:
-    "Gives the whole game: its moves, the player's time left before each of their moves, their color, the result, the difficulty and both ratings.",
-  parameters: { type: "object", properties: {} },
-};
-
-const ANALYZE_POSITION: Tool = {
-  name: "analyze_position",
-  description:
-    "Asks Stockfish about a position in the game, or one that other moves would have led to. Gives a result ID, a description of the position, and the best three moves with their scores and the moves that could follow.",
+    "Shows what went wrong in one of the mistakes: the position, the move the player made, and what followed it.",
   parameters: {
     type: "object",
-    properties: {
-      move_number: {
-        type: "integer",
-        description: "Starts from the position before the player's move with this number.",
-      },
-      moves: {
-        type: "array",
-        items: { type: "string" },
-        description:
-          'Moves to try from there, in order, taking turns, such as ["Bg5", "h6"]. Leave it out to ask about the position itself.',
-      },
-    },
+    properties: { move_number: MOVE_NUMBER },
     required: ["move_number"],
   },
 };
 
-const withoutStockfish = (text: string): ToolResult => ({ text, askedStockfish: false });
-const failed = (problem: string): ToolResult => ({
-  ...withoutStockfish(`Error: ${problem}`),
-  failedBy: "model",
-});
+const LOOK_AT_BETTER_MOVE: Tool = {
+  name: "look_at_better_move",
+  description:
+    "Shows why the better move works for one of the mistakes: what would have followed it.",
+  parameters: {
+    type: "object",
+    properties: { move_number: MOVE_NUMBER },
+    required: ["move_number"],
+  },
+};
 
-async function analyzePosition(
-  args: string,
-  { moves: played, playerColor: player }: FinishedGame,
+const TRY_MOVE: Tool = {
+  name: "try_move",
+  description:
+    "Asks Stockfish about a different move the player could have made instead of one of the mistakes. Gives its score and what would have followed.",
+  parameters: {
+    type: "object",
+    properties: {
+      move_number: MOVE_NUMBER,
+      move: { type: "string", description: 'The one move to try, such as "Nf3".' },
+    },
+    required: ["move_number", "move"],
+  },
+};
+
+const SAVE_EXPLANATION: Tool = {
+  name: "save_explanation",
+  description:
+    "Saves your finished explanation of one of the mistakes, for the player to read. Use it once for each mistake you explain.",
+  parameters: {
+    type: "object",
+    properties: {
+      move_number: MOVE_NUMBER,
+      why_mistake: { type: "string", description: "What went wrong." },
+      why_better: { type: "string", description: "Why the better move works." },
+      how_to_improve: {
+        type: "string",
+        description: "One thing to check before moving that would have caught this mistake.",
+      },
+    },
+    required: ["move_number", "why_mistake", "why_better", "how_to_improve"],
+  },
+};
+
+const ALL_TOOLS = [LOOK_AT_MISTAKE, LOOK_AT_BETTER_MOVE, TRY_MOVE, SAVE_EXPLANATION];
+
+/** The model's only tools, for the mistakes in the chosen game (AGENT-02). */
+export function createTools(
+  game: FinishedGame,
   stockfish: Stockfish,
-  results: Results,
   mistakes: readonly Mistake[],
-): Promise<ToolResult> {
-  let input: { move_number?: unknown; moves?: unknown } | null;
-  try {
-    input = JSON.parse(args);
-  } catch {
-    return failed("the arguments aren't valid JSON.");
+): Tools {
+  const player = game.playerColor;
+  const saved = new Map<number, Moment>();
+  /** The mistakes whose explanation failed and hasn't been fixed (CHECK-05). */
+  const unfixed = new Set<number>();
+  let tries = 0;
+
+  function lookAtMistake({ moveNumber, played, timeLeftMs, position }: Mistake): ToolResult {
+    const text = [
+      `Move ${moveNumber}, with ${describeTime(timeLeftMs)} left. You played ${describeLine(played, player)}.`,
+      describeMoves(boardBefore(game, moveNumber), played.moves, player),
+      "The position before your move:",
+      position,
+    ].join("\n");
+    return { text };
   }
 
-  // How many moves came before the player's first, and then before the one asked about.
-  const first = player === "w" ? 0 : 1;
-  const last = Math.floor((played.length - first) / 2) + 1;
-  const number = input?.move_number;
-  if (typeof number !== "number" || !Number.isInteger(number) || number < 1 || number > last) {
-    return failed(`move_number must be a whole number from 1 to ${last}.`);
-  }
-  const tries = input?.moves ?? [];
-  if (!Array.isArray(tries) || !tries.every((move) => typeof move === "string")) {
-    return failed('moves must be a list, such as ["Bg5", "h6"].');
+  function lookAtBetterMove({ moveNumber, best }: Mistake): ToolResult {
+    const text = [
+      `Move ${moveNumber}. You didn't play this, but it was better: ${describeLine(best, player)}.`,
+      describeMoves(boardBefore(game, moveNumber), best.moves, player),
+    ].join("\n");
+    return { text };
   }
 
-  const chess = new Chess();
-  for (const { san } of played.slice(0, first + (number - 1) * 2)) chess.move(san);
-  let place = `before your move ${number}`;
-  for (const [index, move] of tries.entries()) {
-    const san = tryMove(chess, move);
-    if (!san) return failed(`${move} isn't a legal move ${place}.`);
-    place += index ? ` ${san}` : `, then ${san}`;
+  async function tryMove({ moveNumber }: Mistake, move: unknown): Promise<ToolResult> {
+    if (typeof move !== "string") return failed('move must be one move, such as "Nf3".');
+    const board = boardBefore(game, moveNumber);
+    const before = board.history({ verbose: true }).map(({ lan }) => lan);
+    const chosen = readMove(board, move);
+    if (!chosen) return failed(`${move} isn't a legal move on move ${moveNumber}.`);
+    if (tries >= MAX_TRIES) return failed(`you've tried all ${MAX_TRIES} moves you can.`);
+
+    tries++;
+    let found: Line;
+    try {
+      found = await stockfish.scoreMove(before, chosen, { depth: CLOSE_DEPTH, player });
+    } catch {
+      const text = "Error: Stockfish couldn't look at that move. Try again, or use what you have.";
+      return { text, failedBy: "stockfish" };
+    }
+    const line = toReadable(board, found);
+    const text = [
+      `Move ${moveNumber}. You didn't play this, but if you had: ${describeLine(line, player)}.`,
+      describeMoves(board, line.moves, player),
+    ].join("\n");
+    return { text };
   }
 
-  const position = describePosition(chess, player);
-  const outcome = outcomeOf(chess);
-  if (outcome) {
-    const ending = describeOutcome(outcome, player);
-    return withoutStockfish(`The position ${place}. The game is over here. ${ending}\n${position}`);
+  function saveExplanation(mistake: Mistake, input: Input): ToolResult {
+    const { moveNumber, played, best, timeLeftMs } = mistake;
+    if (saved.has(moveNumber)) return failed(`you've already explained move ${moveNumber}.`);
+    if (saved.size >= MOST) {
+      return failed(`you've explained ${MOST} mistakes, which is the most you can.`);
+    }
+    const parts = ["why_mistake", "why_better", "how_to_improve"];
+    const empty = parts.filter((part) => !readText(input[part]));
+    if (empty.length) {
+      unfixed.add(moveNumber);
+      return failed(`${empty.join(" and ")} must be text, and can't be empty.`);
+    }
+
+    unfixed.delete(moveNumber);
+    saved.set(moveNumber, {
+      moveNumber,
+      played,
+      better: best,
+      timeLeftMs,
+      whyMistake: readText(input.why_mistake),
+      whyBetter: readText(input.why_better),
+      howToImprove: readText(input.how_to_improve),
+    });
+    return { text: `Saved your explanation of move ${moveNumber}.` };
   }
 
-  const history = chess.history({ verbose: true });
-  let found: Line[];
-  try {
-    const options = { depth: CLOSE_DEPTH, count: 3, player };
-    found = await stockfish.bestLines(
-      history.map((move) => move.lan),
-      options,
-    );
-  } catch {
-    const text =
-      "Error: Stockfish couldn't analyze that position. Try again, or use what you have.";
-    return { text, askedStockfish: true, failedBy: "stockfish" };
-  }
-  const lines = found.map((line) => toReadable(chess, line));
-  const id = results.save({ after: history.map((move) => move.san), lines });
-  const turn = chess.turn() === player ? "your" : "the bot's";
-  // What would follow a better move is kept for the second question (AGENT-09).
-  const isMistake = !tries.length && mistakes.some(({ moveNumber }) => moveNumber === number);
-  const text = [
-    `Result ${id}. The position ${place}. It's ${turn} turn.`,
-    position,
-    "Stockfish's best moves here, with scores in pawns, where plus is good for you:",
-    ...lines.flatMap((line, index) =>
-      isMistake
-        ? [`${index + 1}. ${describeFirstMove(line, player)}`]
-        : [`${index + 1}. ${describeLine(line, player)}`, describeMoves(chess, line.moves, player)],
-    ),
-  ].join("\n");
-  return { text, askedStockfish: true };
+  return {
+    list: ALL_TOOLS,
+
+    async run({ name, arguments: args }) {
+      if (!ALL_TOOLS.some((tool) => tool.name === name)) {
+        const names = ALL_TOOLS.map((tool) => tool.name).join(", ");
+        return failed(`there's no tool called ${name}. Use ${names}.`);
+      }
+      const input = readInput(args);
+      if (!input) return failed("the arguments aren't valid JSON.");
+      const mistake = mistakes.find(({ moveNumber }) => moveNumber === input.move_number);
+      if (!mistake) {
+        const numbers = mistakes.map(({ moveNumber }) => moveNumber).sort((a, b) => a - b);
+        return failed(`move_number must be one of the mistakes: ${numbers.join(", ")}.`);
+      }
+
+      if (name === LOOK_AT_MISTAKE.name) return lookAtMistake(mistake);
+      if (name === LOOK_AT_BETTER_MOVE.name) return lookAtBetterMove(mistake);
+      if (name === TRY_MOVE.name) return tryMove(mistake, input.move);
+      return saveExplanation(mistake, input);
+    },
+
+    saved: () => ({
+      moments: [...saved.values()].sort((a, b) => a.moveNumber - b.moveNumber),
+      leftOut: unfixed.size,
+    }),
+  };
 }
 
-/** Plays a move and gives it as people write it, or nothing if it isn't legal. */
-function tryMove(chess: Chess, move: string): string | undefined {
+/** What the model wrote for a tool, which may not be what was asked for. */
+type Input = Record<string, unknown>;
+
+const failed = (problem: string): ToolResult => ({ text: `Error: ${problem}`, failedBy: "model" });
+
+/** Nothing if it isn't JSON. */
+function readInput(args: string): Input | undefined {
   try {
-    const { san } = chess.move(move);
+    return (JSON.parse(args) ?? {}) as Input;
+  } catch {
+    return undefined;
+  }
+}
+
+/** The text without spaces around it, which is empty if it isn't text. */
+const readText = (value: unknown) => (typeof value === "string" ? value.trim() : "");
+
+/** The position before the player's move with this number. */
+function boardBefore({ moves, playerColor }: FinishedGame, moveNumber: number): Chess {
+  const board = new Chess();
+  const movesBefore = (moveNumber - 1) * 2 + (playerColor === "w" ? 0 : 1);
+  for (const { san } of moves.slice(0, movesBefore)) board.move(san);
+  return board;
+}
+
+/** The move the way Stockfish writes it, such as "g1f3", or nothing if it isn't legal. */
+function readMove(board: Chess, move: string): string | undefined {
+  try {
+    const { san, lan } = board.move(move);
+    board.undo();
     // chess.js allows passing, which isn't a legal move, and which stops Stockfish.
-    return san === "--" ? undefined : san;
+    return san === "--" ? undefined : lan;
   } catch {
     return undefined;
   }
@@ -185,19 +239,3 @@ export function describeLine({ score, moves }: Line, player: Color): string {
 /** The same, without the moves that follow, such as "Bb5 (+0.35)". */
 export const describeFirstMove = (line: Line, player: Color) =>
   describeLine({ ...line, moves: line.moves.slice(0, 1) }, player);
-
-function describeGame(game: FinishedGame): string {
-  const { moves, playerColor: player, outcome, mode, playerRating, botRating } = game;
-  const written = moves.map(({ san, timeLeftMs }) =>
-    timeLeftMs === undefined ? san : `${san} (${describeTime(timeLeftMs)})`,
-  );
-  const rows = Array.from({ length: Math.ceil(moves.length / 2) }, (_, row) =>
-    [`${row + 1}.`, ...written.slice(row * 2, row * 2 + 2)].join(" "),
-  );
-  return [
-    `You played ${player === "w" ? "White" : "Black"} against the bot. ${describeOutcome(outcome, player)}`,
-    `Difficulty: ${DIFFICULTIES[mode]}. Your rating: ${Math.round(playerRating)}. The bot's rating: ${Math.round(botRating)}.`,
-    "The moves, with your time left before each of yours:",
-    ...rows,
-  ].join("\n");
-}

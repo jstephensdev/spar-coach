@@ -1,4 +1,3 @@
-import { ANSWER_NOW } from "../src/core/agent";
 import { UnavailableError, type FailedBy, type Model, type Reply } from "../src/core/model";
 import { messageOf } from "./errors";
 
@@ -8,9 +7,6 @@ export type Told = { text: string; failedBy?: FailedBy };
 /** One response from the model, or its failure to give one. */
 export type Response = {
   ms: number;
-  canUseTools: boolean;
-  /** Whether it was asked to fix its answer (CHECK-04). */
-  isFix: boolean;
   /** What the tools it had just used gave back. */
   toolResults: Told[];
   /** Missing if the model failed or ran out of time. */
@@ -27,16 +23,13 @@ export type Response = {
 /** The same model, with what it's told and its responses, which grow as it's used. */
 export function record(model: Model) {
   const responses: Response[] = [];
-  /** The facts it was given: the coach's message for each question, and what its tools found. */
+  /** The facts it was given: the list of mistakes, and what its tools found. */
   const facts: string[] = [];
   const recorder: Model = {
     async chat(messages, options) {
       const lastReply = messages.findLastIndex(({ role }) => role === "assistant");
       const response: Response = {
         ms: 0,
-        canUseTools: options?.canUseTools ?? true,
-        // The coach writes twice at most about each question: to ask it, and to have a fix made.
-        isFix: lastReply >= 0 && messages.at(-1)!.role === "user",
         toolResults: messages
           .slice(lastReply + 1)
           .filter((message) => message.role === "tool")
@@ -44,10 +37,7 @@ export function record(model: Model) {
       };
       if (lastReply < 0) facts.push(messages.at(-1)!.content);
       facts.push(
-        ...response.toolResults
-          .filter(({ failedBy }) => !failedBy)
-          // The coach adds this to the last result. It isn't a fact, and the judge would obey it.
-          .map(({ text }) => text.replace(ANSWER_NOW, "").trimEnd()),
+        ...response.toolResults.filter(({ failedBy }) => !failedBy).map(({ text }) => text),
       );
       responses.push(response);
       const start = performance.now();

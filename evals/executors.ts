@@ -1,5 +1,4 @@
 import { coachGame, firstMessages, TIME_MS, type Coaching } from "../src/core/agent";
-import { checkMistakes } from "../src/core/answer";
 import { findMistakes, type Mistake } from "../src/core/mistakeFinder";
 import type { Model } from "../src/core/model";
 import { createResults } from "../src/core/results";
@@ -29,27 +28,31 @@ export type CaseResult = {
   judgeOutage?: string;
 };
 
-/** Asks the coach's first question for a single response, and tries any tools it asks for. */
+/** Asks for the next response at some point in a run, and tries any tools it asks for. */
 export async function runTurn(
   turn: TurnCase,
   { game, keyMoves }: GameCase,
   stockfish: Stockfish,
   model: Model,
 ): Promise<CaseResult> {
-  const results = createResults();
-  const mistakes = await findMistakes(game, stockfish, results);
+  const mistakes = await findMistakes(game, stockfish, createResults());
   const missing = describeMissing(keyMoves, mistakes);
   if (missing) return unscored(turn.id, "turn", missing);
-  const messages = firstMessages(game, mistakes, results);
-  if (turn.ask)
-    messages.push({ role: "user", content: `${messages.pop()!.content}\n\n${turn.ask}` });
+  const messages = firstMessages(game, mistakes);
+  const tools = createTools(game, stockfish, mistakes);
+  for (const [index, { tool, input }] of turn.before.entries()) {
+    const call = { id: `call-${index + 1}`, name: tool, arguments: JSON.stringify(input) };
+    const { text, failedBy } = await tools.run(call);
+    messages.push(
+      { role: "assistant", content: "", toolCalls: [call] },
+      { role: "tool", toolCallId: call.id, content: text, failedBy },
+    );
+  }
 
-  const tools = createTools(game, stockfish, results, mistakes);
   const recorded = record(model);
   try {
     await recorded.model.chat(messages, {
       tools: tools.list,
-      canUseTools: turn.canUseTools ?? true,
       // As long as a whole run gets (AGENT-06).
       signal: AbortSignal.timeout(TIME_MS),
     });
@@ -63,9 +66,7 @@ export async function runTurn(
   for (const call of response.reply?.toolCalls ?? []) {
     toolResults.push(await tools.run(call));
   }
-  const { moments, problems } = checkMistakes(response.reply?.content ?? "", mistakes);
-  const passed = moments.length > 0 && !problems.length;
-  const scores = scoreTurn(turn, game, response, { toolResults, passed });
+  const scores = scoreTurn(turn, response, toolResults);
   return { id: turn.id, kind: "turn", scores, responses };
 }
 

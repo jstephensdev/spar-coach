@@ -15,7 +15,6 @@ const mistakeAt = (moveNumber: number, lostPawns: number): Mistake => ({
 test.each<[FallbackReason, string]>([
   ["stopped", "The AI model stopped before it finished."],
   ["out-of-time", "The AI model ran out of time."],
-  ["failed-checks", "The AI model's answer didn't match Stockfish's results."],
 ])(
   "PAGE-11, PAGE-12: %s is explained, and the explanations are said to be missing",
   (reason, why) => {

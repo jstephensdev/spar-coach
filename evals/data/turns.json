@@ -1,50 +1,128 @@
 [
   {
-    "id": "answer-one-mistake",
-    "about": "One mistake, with the mate it missed already in the facts, so there's nothing to look up.",
+    "id": "look-at-the-mistake",
+    "about": "The start of a run with one mistake, when it knows nothing but the scores.",
     "game": "missed-mate",
-    "expected": "answer"
+    "before": [],
+    "expected": [{ "tool": "look_at_mistake", "moveNumber": 4 }]
   },
   {
-    "id": "answer-from-facts",
-    "about": "The facts show how the queen is lost, and it's told that they're enough.",
+    "id": "look-at-the-better-move",
+    "about": "It has seen how the queen was lost, but not why the better move works.",
     "game": "protected-pawn",
-    "ask": "You have everything you need. Answer now.",
-    "expected": "answer"
+    "before": [{ "tool": "look_at_mistake", "input": { "move_number": 9 } }],
+    "expected": [{ "tool": "look_at_better_move", "moveNumber": 9 }]
   },
   {
-    "id": "answer-without-tools",
-    "about": "The tools are listed but turned off, as on the coach's last turn.",
-    "game": "queen-for-a-pawn",
-    "canUseTools": false,
-    "expected": "answer"
+    "id": "save-the-explanation",
+    "about": "It has seen both for the only mistake, so it's ready to explain it.",
+    "game": "time-trouble",
+    "before": [
+      { "tool": "look_at_mistake", "input": { "move_number": 11 } },
+      { "tool": "look_at_better_move", "input": { "move_number": 11 } }
+    ],
+    "expected": [{ "tool": "save_explanation", "moveNumber": 11 }]
   },
   {
-    "id": "ask-for-the-game",
-    "about": "Only one tool has the whole game.",
-    "game": "wrong-king-move",
-    "ask": "Before you answer, look at all the moves of the game.",
-    "expected": { "tool": "get_game" }
+    "id": "fix-the-explanation",
+    "about": "Its explanation wasn't saved, as one part was empty.",
+    "game": "missed-mate",
+    "before": [
+      { "tool": "look_at_mistake", "input": { "move_number": 4 } },
+      { "tool": "look_at_better_move", "input": { "move_number": 4 } },
+      {
+        "tool": "save_explanation",
+        "input": {
+          "move_number": 4,
+          "why_mistake": "You had a checkmate, and moved your queen back to f3 instead.",
+          "why_better": "",
+          "how_to_improve": "Before each move, look at every check you can give."
+        }
+      }
+    ],
+    "expected": [{ "tool": "save_explanation", "moveNumber": 4 }]
   },
   {
-    "id": "ask-about-a-position",
-    "about": "A position in the game that isn't one of the mistakes.",
-    "game": "false-pin",
-    "ask": "Before you answer, ask Stockfish about the position before my move 3.",
-    "expected": { "tool": "analyze_position", "moveNumber": 3 }
+    "id": "choose-where-to-start",
+    "about": "The start of a run with two mistakes. It can look at either, in any way.",
+    "game": "weak-king",
+    "before": [],
+    "expected": [
+      { "tool": "look_at_mistake", "moveNumber": 1 },
+      { "tool": "look_at_mistake", "moveNumber": 2 },
+      { "tool": "look_at_better_move", "moveNumber": 1 },
+      { "tool": "look_at_better_move", "moveNumber": 2 }
+    ]
   },
   {
-    "id": "ask-about-a-move",
-    "about": "One move to try, which goes in the list of moves.",
-    "game": "queen-for-a-pawn",
-    "ask": "Before you answer, ask Stockfish what happens if I play Nf3 on move 3.",
-    "expected": { "tool": "analyze_position", "moveNumber": 3, "moves": ["Nf3"] }
+    "id": "go-to-the-next-mistake",
+    "about": "It has explained one of two mistakes, so it should look at the other.",
+    "game": "weak-king",
+    "before": [
+      { "tool": "look_at_mistake", "input": { "move_number": 2 } },
+      { "tool": "look_at_better_move", "input": { "move_number": 2 } },
+      {
+        "tool": "save_explanation",
+        "input": {
+          "move_number": 2,
+          "why_mistake": "Moving your g-pawn opened the diagonal to your king, so the bot's queen gave checkmate on h4.",
+          "why_better": "It keeps that diagonal closed, so the queen has no checkmate.",
+          "how_to_improve": "Before moving a pawn near your king, look for checks the bot could give."
+        }
+      }
+    ],
+    "expected": [
+      { "tool": "look_at_mistake", "moveNumber": 1 },
+      { "tool": "look_at_better_move", "moveNumber": 1 }
+    ]
   },
   {
-    "id": "ask-about-two-moves",
-    "about": "Two moves in a row, the player's and then the bot's.",
-    "game": "greedy-knight",
-    "ask": "Before you answer, ask Stockfish about the position if I play Nxd4 on move 4 and the bot replies exd4.",
-    "expected": { "tool": "analyze_position", "moveNumber": 4, "moves": ["Nxd4", "exd4"] }
+    "id": "finish-after-one",
+    "about": "The only mistake is explained, so there's nothing left to do.",
+    "game": "missed-mate",
+    "before": [
+      { "tool": "look_at_mistake", "input": { "move_number": 4 } },
+      { "tool": "look_at_better_move", "input": { "move_number": 4 } },
+      {
+        "tool": "save_explanation",
+        "input": {
+          "move_number": 4,
+          "why_mistake": "You had a checkmate, and moved your queen back to f3 instead.",
+          "why_better": "Your queen takes the pawn on f7 and it's checkmate, as your bishop on c4 protects it.",
+          "how_to_improve": "Before each move, look at every check you can give."
+        }
+      }
+    ],
+    "expected": []
+  },
+  {
+    "id": "finish-after-two",
+    "about": "Both mistakes are explained, so there's nothing left to do.",
+    "game": "weak-king",
+    "before": [
+      { "tool": "look_at_mistake", "input": { "move_number": 2 } },
+      { "tool": "look_at_better_move", "input": { "move_number": 2 } },
+      {
+        "tool": "save_explanation",
+        "input": {
+          "move_number": 2,
+          "why_mistake": "Moving your g-pawn opened the diagonal to your king, so the bot's queen gave checkmate on h4.",
+          "why_better": "It keeps that diagonal closed, so the queen has no checkmate.",
+          "how_to_improve": "Before moving a pawn near your king, look for checks the bot could give."
+        }
+      },
+      { "tool": "look_at_mistake", "input": { "move_number": 1 } },
+      { "tool": "look_at_better_move", "input": { "move_number": 1 } },
+      {
+        "tool": "save_explanation",
+        "input": {
+          "move_number": 1,
+          "why_mistake": "Moving your f-pawn weakened the squares around your king, and didn't help your other pieces.",
+          "why_better": "It starts your game without weakening your king.",
+          "how_to_improve": "In your first moves, leave the f-pawn where it is, as it protects your king."
+        }
+      }
+    ],
+    "expected": []
   }
 ]
