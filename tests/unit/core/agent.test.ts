@@ -98,8 +98,9 @@ function fakeModel(...replies: Prepared[]) {
   return { model, turns };
 }
 
-/** What the model had been told by its last turn, by the last message. */
-const lastTold = (turns: { messages: Message[] }[]) => turns.at(-1)!.messages.at(-1)!.content;
+/** The last thing the model had been told by one of its turns, counting from 1. */
+const toldBy = (turns: { messages: Message[] }[], turn: number) =>
+  turns[turn - 1]!.messages.at(-1)!.content;
 
 beforeEach(() => void vi.spyOn(console, "error").mockImplementation(() => {}));
 afterEach(() => {
@@ -120,12 +121,14 @@ test("AGENT-01, ANSWER-01: it starts with the mistakes found, and gives the mode
       { moveNumber: 7, whyMistake: "Why 7 was a mistake.", better: { score: { centipawns: 500 } } },
     ],
   });
-  expect(turns).toHaveLength(1);
-  const [system, user] = turns[0]!.messages;
-  expect(system).toMatchObject({ role: "system" });
-  expect(system!.content).toContain("chess coach");
-  expect(system!.content).toContain('"result_id"');
-  expect(user!.role).toBe("user");
+  // One question about what went wrong, then one about the better moves.
+  expect(turns).toHaveLength(2);
+  for (const { messages } of turns) {
+    expect(messages.map(({ role }) => role)).toEqual(["system", "user"]);
+    expect(messages[0]!.content).toContain("chess coach");
+  }
+  expect(turns[0]!.messages[0]!.content).toContain('"why_mistake"');
+  expect(turns[1]!.messages[0]!.content).toContain('"result_id"');
 });
 
 test("AGENT-01, FACT-01, FACT-05, FACT-06: each mistake comes with its facts, biggest first", async () => {
@@ -144,11 +147,47 @@ test("AGENT-01, FACT-01, FACT-05, FACT-06: each mistake comes with its facts, bi
       "Your pieces (White): king e1; queen h5;",
     ].join("\n"),
   );
-  expect(told).toContain(
+  expect(told).toContain("Result A2. Stockfish's best moves there:\n1. a3 (+3.00)");
+  expect(turns[1]!.messages[1]!.content).toContain(
     "Result A2. Stockfish's best moves there:\n1. a3 (+3.00)\nWhat happens: nothing is captured.",
   );
   // Moves are never written the way Stockfish does.
-  expect(told).not.toMatch(/\b[a-h][1-8][a-h][1-8]\b/);
+  for (const { messages } of turns) {
+    expect(messages[1]!.content).not.toMatch(/\b[a-h][1-8][a-h][1-8]\b/);
+  }
+});
+
+test("AGENT-09: what followed the move played is never shown with what would follow a better move", async () => {
+  const { stockfish } = fakeStockfish();
+  // It asks Stockfish about the mistake's own position before it answers the first question.
+  const { model, turns } = fakeModel(use(analyze(3)), answer(ROOK, QUEEN));
+  const following: Stockfish = {
+    ...stockfish,
+    // The move played is one of the best moves too.
+    bestLines: async (moves, options) =>
+      moves.length === 4
+        ? [
+            { score: { centipawns: 300 }, moves: ["a2a3", "h7h6"] },
+            { score: { centipawns: 0 }, moves: ["h5e5", "c6e5"] },
+          ]
+        : stockfish.bestLines(moves, options),
+  };
+
+  await coachGame(GAME, following, model);
+
+  expect(turns).toHaveLength(3);
+  const wrong = turns[0]!.messages[1]!.content;
+  expect(wrong).toContain("You played Qxe5+ (0.00), then Nxe5.\nWhat happens: your queen takes");
+  expect(wrong).toMatch(/^1\. a3 \(\+3\.00\)$/m);
+  expect(wrong).not.toContain("h6");
+  const found = toldBy(turns, 2);
+  expect(found).toMatch(/\n1\. a3 \(\+3\.00\)\n2\. Qxe5\+ \(0\.00\)$/);
+  const better = turns[2]!.messages[1]!.content;
+  expect(better).toContain("You played Qxe5+ (0.00).\nThe position before it:");
+  expect(better).toContain(
+    "1. a3 (+3.00), then h6\nWhat happens: nothing is captured.\n2. Qxe5+ (0.00)",
+  );
+  expect(better).not.toContain("Nxe5");
 });
 
 test("ANSWER-01, ANSWER-05: the model is asked for only as many moments as there are mistakes", async () => {
@@ -194,7 +233,7 @@ test("FACT-01: the model is shown at most seven of the moves that follow", async
     model,
   );
 
-  const told = turns[0]!.messages[1]!.content;
+  const told = turns[1]!.messages[1]!.content;
   expect(told).toContain("1. Qf3 (+3.00), then Nf6 Nc3 Bb4 Bc4 O-O Nge2 d6");
   expect(told).not.toContain("d6 O-O");
 });
@@ -225,7 +264,8 @@ test("AGENT-02: it can use its tools, and gets each call's result", async () => 
   const coaching = await coachGame(GAME, fakeStockfish().stockfish, model);
 
   expect(coaching.kind).toBe("explained");
-  expect(turns.map((turn) => turn.canUseTools)).toEqual([true, true]);
+  // The last is the second question.
+  expect(turns.map((turn) => turn.canUseTools)).toEqual([true, true, false]);
   const [asked, game, position] = turns[1]!.messages.slice(-3);
   expect(asked).toMatchObject({ role: "assistant", toolCalls: [{}, {}] });
   const ids = (asked as Reply).toolCalls.map((call) => call.id);
@@ -257,7 +297,7 @@ test.each<[string, Reply, string]>([
 
   const coaching = await coachGame(GAME, fakeStockfish().stockfish, model);
 
-  expect(lastTold(turns)).toContain(error);
+  expect(toldBy(turns, 2)).toContain(error);
   expect(coaching.kind).toBe("explained");
 });
 
@@ -273,7 +313,7 @@ test("AGENT-03: Stockfish failing on a question goes back as an error, and the r
 
   const coaching = await coachGame(GAME, stockfish, model);
 
-  expect(lastTold(turns)).toContain("Stockfish couldn't analyze that position");
+  expect(toldBy(turns, 2)).toContain("Stockfish couldn't analyze that position");
   expect(coaching.kind).toBe("explained");
 });
 
@@ -284,9 +324,9 @@ test("AGENT-04, AGENT-05, AGENT-07: after 2 turns, even with failed calls, it ge
   const coaching = await coachGame(GAME, fakeStockfish().stockfish, model);
 
   expect(coaching.kind).toBe("explained");
-  expect(turns.map((turn) => turn.canUseTools)).toEqual([...Array(2).fill(true), false]);
-  expect(lastTold(turns)).toContain("Write your answer now");
-  expect(turns[1]!.messages.at(-1)!.content).not.toContain("Write your answer now");
+  expect(turns.map((turn) => turn.canUseTools)).toEqual([true, true, false, false]);
+  expect(toldBy(turns, 3)).toContain("Write your answer now");
+  expect(toldBy(turns, 2)).not.toContain("Write your answer now");
 });
 
 test("AGENT-04, AGENT-05: after 4 positions, it gets a last turn without tools", async () => {
@@ -304,7 +344,7 @@ test("AGENT-04, AGENT-05: after 4 positions, it gets a last turn without tools",
 
   expect(coaching.kind).toBe("explained");
   expect(bestLines.mock.calls.length - found).toBe(4);
-  expect(turns.map((turn) => turn.canUseTools)).toEqual([true, false]);
+  expect(turns.map((turn) => turn.canUseTools)).toEqual([true, false, false]);
   // Every call has to get a reply, or a service may refuse the conversation.
   const [fourth, fifth, game] = turns[1]!.messages.slice(-3);
   expect(fourth!.content).toContain("Result A6.");
@@ -322,8 +362,8 @@ test("AGENT-07: calls that don't reach Stockfish don't use up a position", async
 
   await coachGame(GAME, fakeStockfish().stockfish, model);
 
-  expect(turns.map((turn) => turn.canUseTools)).toEqual([true, true, false]);
-  expect(lastTold(turns)).toContain("Result A6.");
+  expect(turns.map((turn) => turn.canUseTools)).toEqual([true, true, false, false]);
+  expect(toldBy(turns, 3)).toContain("Result A6.");
 });
 
 test("AGENT-05: tools it asks for on its last turn aren't run", async () => {
@@ -335,7 +375,7 @@ test("AGENT-05: tools it asks for on its last turn aren't run", async () => {
 
   // It had no answer, so it's given its one chance to fix that.
   expect(coaching.kind).toBe("explained");
-  expect(turns).toHaveLength(4);
+  expect(turns).toHaveLength(5);
   expect(turns[3]!.canUseTools).toBe(false);
   expect(bestLines).not.toHaveBeenLastCalledWith(expect.anything(), {
     depth: 16,
@@ -347,30 +387,50 @@ test("AGENT-05: tools it asks for on its last turn aren't run", async () => {
   expect(turns[3]!.messages.at(-2)!.content).not.toBe("");
 });
 
-test("CHECK-04: an answer that fails gets one fix, without tools, told what failed", async () => {
-  const { model, turns } = fakeModel(answer(ROOK, moment(3, "A9")), answer(ROOK, QUEEN));
+const BOTH = answer(ROOK, QUEEN);
+/** Fails the second question's check, as there's no such result. */
+const BAD_RESULT = answer(ROOK, moment(3, "A9"));
+/** Fails the first question's check, as nothing went wrong on move 5. */
+const BAD_MOVE = answer(ROOK, moment(5, "A9"));
 
-  const coaching = await coachGame(GAME, fakeStockfish().stockfish, model);
+test.each([
+  ["first", [], BAD_MOVE, "- Moment 2: move_number must be one of the mistakes: 3, 7."],
+  ["second", [BOTH], BAD_RESULT, "- Moment 2: there's no result A9. The result for move 3 is A2."],
+])(
+  "CHECK-04: a %s answer that fails gets one fix, without tools, told what failed",
+  async (_, before, bad, problem) => {
+    const { model, turns } = fakeModel(...before, bad, BOTH);
 
-  expect(coaching).toMatchObject({ kind: "explained", leftOut: 0, moments: [{}, {}] });
-  expect(turns.map((turn) => turn.canUseTools)).toEqual([true, false]);
-  const [first, fix] = turns[1]!.messages.slice(-2);
-  expect(first).toEqual({ role: "assistant", content: answer(ROOK, moment(3, "A9")).content });
-  expect(fix!.role).toBe("user");
-  expect(fix!.content).toContain("- Moment 2: there's no result A9. The result for move 3 is A2.");
-});
+    const coaching = await coachGame(GAME, fakeStockfish().stockfish, model);
+
+    expect(coaching).toMatchObject({ kind: "explained", leftOut: 0, moments: [{}, {}] });
+    expect(turns.map((turn) => turn.canUseTools)).toEqual([true, false, false]);
+    const [first, fix] = turns[before.length + 1]!.messages.slice(-2);
+    expect(first).toEqual({ role: "assistant", content: bad.content });
+    expect(fix!.role).toBe("user");
+    expect(fix!.content).toContain(problem);
+  },
+);
 
 test("CHECK-05: a moment that still fails is left out, and counted, with no third chance", async () => {
-  const { model, turns } = fakeModel(answer(ROOK, moment(3, "A9")));
+  const { model, turns } = fakeModel(BOTH, BAD_RESULT);
 
   const coaching = await coachGame(GAME, fakeStockfish().stockfish, model);
 
   expect(coaching).toMatchObject({ kind: "explained", leftOut: 1, moments: [{ moveNumber: 7 }] });
-  expect(turns).toHaveLength(2);
+  expect(turns).toHaveLength(3);
+});
+
+test("CHECK-05: a mistake with no better move, even after the fix, is left out and counted", async () => {
+  const { model } = fakeModel(BOTH, answer(ROOK));
+
+  const coaching = await coachGame(GAME, fakeStockfish().stockfish, model);
+
+  expect(coaching).toMatchObject({ kind: "explained", leftOut: 1, moments: [{ moveNumber: 7 }] });
 });
 
 test.each([
-  ["one of two", [ROOK, moment(3, "A9")], [ROOK], 1],
+  ["one of two", [ROOK, moment(5, "A9")], [ROOK], 1],
   ["one of three", [ROOK, QUEEN, moment(5, "A9")], [ROOK, QUEEN], 1],
   ["only a repeat", [ROOK, QUEEN, QUEEN], [ROOK, QUEEN], 0],
   ["one that failed, for one that passes", [ROOK, moment(5, "A9")], [ROOK, QUEEN], 0],
@@ -388,16 +448,15 @@ test("AGENT-05: every request has the same tools, so the service can reuse what 
 
   await coachGame(GAME, fakeStockfish().stockfish, model);
 
+  // The most there can be: three to answer the first question, one for the second, and two fixes.
   const both = ["get_game", "analyze_position"];
-  expect(turns.map((turn) => turn.tools)).toEqual([both, both, both, both]);
-  expect(turns.map((turn) => turn.canUseTools)).toEqual([true, true, false, false]);
+  expect(turns.map((turn) => turn.tools)).toEqual(Array(6).fill(both));
+  expect(turns.map((turn) => turn.canUseTools)).toEqual([true, true, ...Array(4).fill(false)]);
 });
 
 test("CHECK-05: a fix that's worse than the first answer isn't used", async () => {
-  const { model } = fakeModel(answer(ROOK, QUEEN, moment(5, "A9")), {
-    content: "Sorry about that!",
-    toolCalls: [],
-  });
+  const sorry: Reply = { content: "Sorry about that!", toolCalls: [] };
+  const { model } = fakeModel(answer(ROOK, QUEEN, moment(5, "A9")), sorry, BOTH);
 
   const coaching = await coachGame(GAME, fakeStockfish().stockfish, model);
 
@@ -419,7 +478,7 @@ test("CHECK-06, PAGE-11: if none pass, the mistakes are given without explanatio
 test.each([
   ["at once", []],
   ["after using a tool", [use(["get_game"])]],
-  ["while fixing an answer with nothing right", [answer(moment(3, "A9"))]],
+  ["while fixing an answer with nothing right", [answer(moment(5, "A9"))]],
 ])("PAGE-11, PAGE-12: a model that fails %s has stopped", async (_, replies: Prepared[]) => {
   const { model } = fakeModel(...replies, new Error("The AI model couldn't be reached"));
 
@@ -500,7 +559,7 @@ const later = (seconds: number, reply: Reply) => () =>
   new Promise<Reply>((resolve) => setTimeout(() => resolve(reply), seconds * SECONDS));
 
 test("AGENT-06, CHECK-04: fixing the answer doesn't extend the time", async () => {
-  const { model } = fakeModel(later(40, answer(moment(3, "A9"))), later(40, answer(ROOK, QUEEN)));
+  const { model } = fakeModel(later(40, answer(moment(5, "A9"))), later(40, BOTH));
   const run = runTimed(fakeStockfish().stockfish, model);
 
   await vi.advanceTimersByTimeAsync(60 * SECONDS);
@@ -511,7 +570,7 @@ test("AGENT-06, CHECK-04: fixing the answer doesn't extend the time", async () =
 const ONE_PASSED = { kind: "explained", leftOut: 1, moments: [{ moveNumber: 7 }] };
 
 test("AGENT-06, CHECK-05: if time runs out during the fix, the moments that passed are kept", async () => {
-  const { model } = fakeModel(later(40, answer(ROOK, moment(3, "A9"))), never);
+  const { model } = fakeModel(BOTH, later(40, BAD_RESULT), never);
   const run = runTimed(fakeStockfish().stockfish, model);
 
   await vi.advanceTimersByTimeAsync(60 * SECONDS);
@@ -520,7 +579,7 @@ test("AGENT-06, CHECK-05: if time runs out during the fix, the moments that pass
 });
 
 test("CHECK-05: if the model stops during the fix, the moments that passed are kept", async () => {
-  const { model } = fakeModel(answer(ROOK, moment(3, "A9")), new Error("It stopped"));
+  const { model } = fakeModel(BOTH, BAD_RESULT, new Error("It stopped"));
 
   expect(await coachGame(GAME, fakeStockfish().stockfish, model)).toMatchObject(ONE_PASSED);
 });
@@ -539,7 +598,7 @@ test("PAGE-11: the mistakes come with the explanations, all in the order they we
 
 test.each([
   ["explaining", []],
-  ["fixing an answer that's partly right", [answer(ROOK, moment(3, "A9"))]],
+  ["fixing an answer that's partly right", [BOTH, BAD_RESULT]],
 ])("SAVE-05: stopped while %s, it stops the model and gives nothing", async (_, first) => {
   const controller = new AbortController();
   let signal: AbortSignal | undefined;
@@ -616,7 +675,7 @@ test("AGENT-01, AGENT-02, MODEL-02: it works with the real Stockfish and a stand
     const coaching = await coachGame(GAME, pool, createModel({ url, name: "stand-in" }));
 
     expect(coaching).toMatchObject({ kind: "explained", leftOut: 0, moments: [{}, {}] });
-    expect(asked).toHaveLength(2);
+    expect(asked).toHaveLength(3);
     expect(asked[1]!.messages.at(-1)!.content).toMatch(/^Result A\d+\. The position before/);
   } finally {
     pool.quit();

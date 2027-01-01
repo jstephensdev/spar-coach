@@ -1,5 +1,5 @@
 import { coachGame, firstMessages, TIME_MS, type Coaching } from "../src/core/agent";
-import { checkAnswer } from "../src/core/answer";
+import { checkMistakes } from "../src/core/answer";
 import { findMistakes, type Mistake } from "../src/core/mistakeFinder";
 import type { Model } from "../src/core/model";
 import { createResults } from "../src/core/results";
@@ -29,7 +29,7 @@ export type CaseResult = {
   judgeOutage?: string;
 };
 
-/** Asks for a single response, and tries any tools it asks for. */
+/** Asks the coach's first question for a single response, and tries any tools it asks for. */
 export async function runTurn(
   turn: TurnCase,
   { game, keyMoves }: GameCase,
@@ -44,7 +44,7 @@ export async function runTurn(
   if (turn.ask)
     messages.push({ role: "user", content: `${messages.pop()!.content}\n\n${turn.ask}` });
 
-  const tools = createTools(game, stockfish, results);
+  const tools = createTools(game, stockfish, results, mistakes);
   const recorded = record(model);
   try {
     await recorded.model.chat(messages, {
@@ -63,12 +63,7 @@ export async function runTurn(
   for (const call of response.reply?.toolCalls ?? []) {
     toolResults.push(await tools.run(call));
   }
-  const { moments, problems } = checkAnswer(
-    response.reply?.content ?? "",
-    mistakes,
-    results,
-    game.playerColor,
-  );
+  const { moments, problems } = checkMistakes(response.reply?.content ?? "", mistakes);
   const passed = moments.length > 0 && !problems.length;
   const scores = scoreTurn(turn, game, response, { toolResults, passed });
   return { id: turn.id, kind: "turn", scores, responses };

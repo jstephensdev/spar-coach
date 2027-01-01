@@ -1,6 +1,11 @@
 import { Chess } from "chess.js";
 import { expect, test } from "vitest";
-import { answerFormat, checkAnswer } from "../../../src/core/answer";
+import {
+  betterMoveFormat,
+  checkBetterMoves,
+  checkMistakes,
+  mistakeFormat,
+} from "../../../src/core/answer";
 import type { Mistake } from "../../../src/core/mistakeFinder";
 import { createResults } from "../../../src/core/results";
 import type { Line, Score } from "../../../src/core/stockfish";
@@ -61,31 +66,32 @@ const ROOK = {
   how_to_improve: "Look along the diagonals before you move a piece.",
 };
 
+const write = (answer: unknown) => (typeof answer === "string" ? answer : JSON.stringify(answer));
+/** Checks an answer about what went wrong. */
+const checkWrong = (answer: unknown, { mistakes } = run()) =>
+  checkMistakes(write(answer), mistakes);
+/** Checks an answer about the better moves, for the queen and rook mistakes. */
 const check = (answer: unknown, { results, mistakes } = run()) =>
-  checkAnswer(typeof answer === "string" ? answer : JSON.stringify(answer), mistakes, results, "w");
-/** Checks an answer whose second moment has these changes. */
+  checkBetterMoves(write(answer), mistakes.slice(0, 2), results, "w");
+/** Checks an answer about the better moves, whose second moment has these changes. */
 const checkRook = (changes: object, state = run()) =>
   check({ moments: [QUEEN, { ...ROOK, ...changes }] }, state);
 
-test("ANSWER-01, ANSWER-02, ANSWER-03: an answer that passes gives each moment, in the order played", () => {
-  expect(check({ moments: [ROOK, QUEEN] })).toEqual({
+test("ANSWER-01, ANSWER-02, ANSWER-03: what went wrong is given for each moment, in the order played", () => {
+  expect(checkWrong({ moments: [ROOK, QUEEN] })).toEqual({
     moments: [
       {
         moveNumber: 3,
         played: line(-790, "Qxe5+", "Nxe5"),
-        better: line(35, "Nf3", "g6"),
         timeLeftMs: 870_000,
         whyMistake: QUEEN.why_mistake,
-        whyBetter: QUEEN.why_better,
         howToImprove: QUEEN.how_to_improve,
       },
       {
         moveNumber: 7,
         played: line(-1250, "Rh3", "Bxh3"),
-        better: line(-610, "Ng5", "h6"),
         timeLeftMs: 830_000,
         whyMistake: ROOK.why_mistake,
-        whyBetter: ROOK.why_better,
         howToImprove: ROOK.how_to_improve,
       },
     ],
@@ -94,21 +100,40 @@ test("ANSWER-01, ANSWER-02, ANSWER-03: an answer that passes gives each moment, 
   });
 });
 
-test("CHECK-01: the format given to the model has every part that's checked", () => {
-  const example = JSON.parse(answerFormat(3).match(/\{[^]*\}/)![0]) as {
-    moments: object[];
-  };
+test("ANSWER-01, ANSWER-02: the better move is given for each moment, in the order played", () => {
+  expect(check({ moments: [ROOK, QUEEN] })).toEqual({
+    moments: [
+      { moveNumber: 3, better: line(35, "Nf3", "g6"), whyBetter: QUEEN.why_better },
+      { moveNumber: 7, better: line(-610, "Ng5", "h6"), whyBetter: ROOK.why_better },
+    ],
+    leftOut: 0,
+    problems: [],
+  });
+});
 
-  expect(Object.keys(example.moments[0]!)).toEqual(Object.keys(QUEEN));
+/** The parts of a moment that a format asks for. */
+const partsIn = (format: string) => {
+  const example = JSON.parse(format.match(/\{[^]*\}/)![0]) as { moments: object[] };
+  return Object.keys(example.moments[0]!);
+};
+
+test("CHECK-01: the formats given to the model have every part that's checked", () => {
+  expect(partsIn(mistakeFormat(3))).toEqual(["move_number", "why_mistake", "how_to_improve"]);
+  expect(partsIn(betterMoveFormat(3))).toEqual([
+    "move_number",
+    "result_id",
+    "better_move",
+    "why_better",
+  ]);
 });
 
 test("CHECK-01: the format has no real-looking ID or move that could be copied", () => {
-  expect(answerFormat(3)).not.toMatch(/"A\d+"/);
-  expect(answerFormat(3)).not.toMatch(/"[KQRBN]?[a-h][1-8]"/);
+  expect(betterMoveFormat(3)).not.toMatch(/"A\d+"/);
+  expect(betterMoveFormat(3)).not.toMatch(/"[KQRBN]?[a-h][1-8]"/);
 });
 
 test("ANSWER-02: the format asks for something to check before moving", () => {
-  const example = JSON.parse(answerFormat(3).match(/\{[^]*\}/)![0]) as {
+  const example = JSON.parse(mistakeFormat(3).match(/\{[^]*\}/)![0]) as {
     moments: { how_to_improve: string }[];
   };
 
@@ -123,7 +148,7 @@ test.each([
   [3, "with two or three moments:"],
   [5, "with two or three moments:"],
 ])("ANSWER-01: for %i found, the format asks for an answer %s", (mistakeCount, expected) => {
-  expect(answerFormat(mistakeCount)).toContain(expected);
+  expect(mistakeFormat(mistakeCount)).toContain(expected);
 });
 
 test.each([
@@ -156,11 +181,11 @@ test.each([
   ["no list of moments", { answer: [QUEEN] }],
   ["a list with nothing in it", { moments: [] }],
 ])("CHECK-01, CHECK-06: %s gives no moments, and the model is told", (_, answer) => {
-  const { moments, leftOut, problems } = check(answer);
-
-  expect(moments).toEqual([]);
-  expect(leftOut).toBe(0);
-  expect(problems).toHaveLength(1);
+  for (const { moments, leftOut, problems } of [checkWrong(answer), check(answer)]) {
+    expect(moments).toEqual([]);
+    expect(leftOut).toBe(0);
+    expect(problems).toHaveLength(1);
+  }
 });
 
 test.each([
@@ -168,10 +193,8 @@ test.each([
   ["result_id", 2],
   ["better_move", undefined],
   ["better_move", " "],
-  ["why_mistake", undefined],
   ["why_better", ""],
-  ["how_to_improve", ["Look first."]],
-])("CHECK-01, ANSWER-02: a moment whose %s is %j fails", (part, value) => {
+])("CHECK-01, ANSWER-02: a better move whose %s is %j fails", (part, value) => {
   const { moments, leftOut, problems } = checkRook({ [part]: value });
 
   expect(moments.map((moment) => moment.moveNumber)).toEqual([3]);
@@ -179,12 +202,27 @@ test.each([
   expect(problems).toEqual([`Moment 2: ${part} must be text, and can't be empty.`]);
 });
 
-test.each([[null], ["Move 7"], [7]])("CHECK-01: a moment that's %j fails", (moment) => {
-  const { moments, leftOut, problems } = check({ moments: [QUEEN, moment] });
+test.each([
+  ["why_mistake", undefined],
+  ["how_to_improve", ["Look first."]],
+])("ANSWER-02: a mistake whose %s is %j fails", (part, value) => {
+  const { moments, leftOut, problems } = checkWrong({
+    moments: [QUEEN, { ...ROOK, [part]: value }],
+  });
 
-  expect(moments).toHaveLength(1);
+  expect(moments.map((moment) => moment.moveNumber)).toEqual([3]);
   expect(leftOut).toBe(1);
-  expect(problems.length).toBeGreaterThan(0);
+  expect(problems).toEqual([`Moment 2: ${part} must be text, and can't be empty.`]);
+});
+
+test.each([[null], ["Move 7"], [7]])("CHECK-01: a moment that's %j fails", (moment) => {
+  const answer = { moments: [QUEEN, moment] };
+
+  for (const { moments, leftOut, problems } of [checkWrong(answer), check(answer)]) {
+    expect(moments).toHaveLength(1);
+    expect(leftOut).toBe(1);
+    expect(problems.length).toBeGreaterThan(0);
+  }
 });
 
 test.each(["Result A2", "result A2"])("CHECK-01: the ID can be written as %j", (result_id) => {
@@ -246,9 +284,10 @@ test("CHECK-02: marks after a move, such as + or !, don't matter", () => {
 });
 
 test("CHECK-03: scores come from the results, whatever the model writes", () => {
-  const { moments } = checkRook({ score: "+9.00", played: "Nh4", why_better: "It's worth +9." });
+  const changes = { score: "+9.00", played: "Nh4", why_better: "It's worth +9." };
 
-  expect(moments[1]!.better.score).toEqual({ centipawns: -610 });
+  expect(checkRook(changes).moments[1]!.better.score).toEqual({ centipawns: -610 });
+  const { moments } = checkWrong({ moments: [QUEEN, { ...ROOK, ...changes }] });
   expect(moments[1]!.played).toEqual(line(-1250, "Rh3", "Bxh3"));
 });
 
@@ -285,7 +324,9 @@ test("CHECK-07: the move that was played isn't a better move", () => {
 test.each([[5], [99], ["7"], [undefined]])(
   "CHECK-08: move_number %j isn't one of the mistakes found, so it fails",
   (move_number) => {
-    const { moments, leftOut, problems } = checkRook({ move_number });
+    const { moments, leftOut, problems } = checkWrong({
+      moments: [QUEEN, { ...ROOK, move_number }],
+    });
 
     expect(moments).toHaveLength(1);
     expect(leftOut).toBe(1);
@@ -294,7 +335,7 @@ test.each([[5], [99], ["7"], [undefined]])(
 );
 
 test("CHECK-08: the same mistake twice counts once", () => {
-  const { moments, leftOut, problems } = check({ moments: [QUEEN, QUEEN, ROOK] });
+  const { moments, leftOut, problems } = checkWrong({ moments: [QUEEN, QUEEN, ROOK] });
 
   expect(moments.map((moment) => moment.moveNumber)).toEqual([3, 7]);
   expect(leftOut).toBe(0);
@@ -338,13 +379,13 @@ test("CHECK-09: for Black, scores are compared from Black's side", () => {
   mistake.played = { score: mate(4, "w"), moves: ["g5"] };
   const answer = { moments: [{ ...QUEEN, move_number: 1, result_id: id, better_move: "e5" }] };
 
-  const { moments } = checkAnswer(JSON.stringify(answer), [mistake], results, "b");
+  const { moments } = checkBetterMoves(JSON.stringify(answer), [mistake], results, "b");
 
   expect(moments).toHaveLength(1);
 });
 
 test("ANSWER-01: one moment is too few if there were more mistakes, but it's still given", () => {
-  const { moments, leftOut, problems } = check({ moments: [QUEEN] });
+  const { moments, leftOut, problems } = checkWrong({ moments: [QUEEN] });
 
   expect(moments).toHaveLength(1);
   expect(leftOut).toBe(0);
@@ -354,26 +395,20 @@ test("ANSWER-01: one moment is too few if there were more mistakes, but it's sti
 test("ANSWER-01: one moment is enough if only one mistake was found", () => {
   const { results, mistakes } = run();
 
-  const { problems } = check({ moments: [QUEEN] }, { results, mistakes: [mistakes[0]!] });
+  const state = { results, mistakes: [mistakes[0]!] };
 
-  expect(problems).toEqual([]);
+  expect(checkWrong({ moments: [QUEEN] }, state).problems).toEqual([]);
+  expect(check({ moments: [QUEEN] }, state).problems).toEqual([]);
 });
 
 test("ANSWER-01: with more than three, the first three that pass are given", () => {
   const state = run();
-  const after = before(5);
-  const lines = [line(-500, "Nc3")];
-  state.mistakes.push({
-    ...state.mistakes[0]!,
-    resultId: state.results.save({ after, lines }),
-    moveNumber: 5,
-    played: line(-590, "Nf3"),
-    best: lines[0]!,
-  });
-  const PAWN = { ...QUEEN, move_number: 6, result_id: "A3", better_move: "exd5" };
-  const KNIGHT = { ...QUEEN, move_number: 5, result_id: "A4", better_move: "Nc3" };
+  state.mistakes.push({ ...state.mistakes[0]!, moveNumber: 5, played: line(-590, "Nf3") });
+  const PAWN = { ...QUEEN, move_number: 6 };
+  const KNIGHT = { ...QUEEN, move_number: 5 };
+  const answer = { moments: [ROOK, PAWN, QUEEN, KNIGHT] };
 
-  const { moments, leftOut, problems } = check({ moments: [ROOK, PAWN, QUEEN, KNIGHT] }, state);
+  const { moments, leftOut, problems } = checkWrong(answer, state);
 
   expect(moments.map((moment) => moment.moveNumber)).toEqual([3, 6, 7]);
   expect(leftOut).toBe(0);

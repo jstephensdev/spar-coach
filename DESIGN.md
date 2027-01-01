@@ -32,7 +32,7 @@ Why Spar Coach is built the way it is. See the [README](README.md) for what it i
 | Checking the model | Each time the games are shown, the server asks the model's service for its list of models, and waits up to 3 seconds. Coaching can still start if that fails | It's quick and doesn't make the model write anything. A wrong address, key or name is found before a game is chosen |
 | Finding mistakes | Code finds the five biggest mistakes before the agent starts | Stockfish finds them in seconds, so the model can spend its time on explaining them |
 | Analysis speed | Four copies of Stockfish share the work: a quick pass over the whole game, then a closer look at the biggest mistakes | In timings on three made-up 40-move games, both passes together took about 2.5 to 3.5 seconds. The quick pass, at depth 14, chose 14 of the 15 mistakes that a depth 18 search chose |
-| Reasons | The model is given the line that punishes the move played, and the line that follows the better move. Code also says what happens in each line | A score says that a move was bad, but only the moves that follow show why. The model makes mistakes when it has to work out the captures and checkmates itself |
+| Reasons | The model is given the line that punishes the move played, and the line that follows the better move, in two separate questions. Code also says what happens in each line | A score says that a move was bad, but only the moves that follow show why. Shown both lines at once, the model [told captures from one as if they were in the other](CONTRIBUTING.md#results). It also makes mistakes when it has to work out the captures and checkmates itself |
 | Advice | Written by the model for each position, with no preset list of mistake types or tips | The mistakes aren't known until Stockfish has looked at the game |
 | Choosing mistakes | The model picks the two or three with the most useful lessons, not only the biggest | The biggest mistake isn't always the one worth learning from |
 | Showing explanations | The review opens once the mistakes and explanations are both ready | One screen, and nothing changes while it's being read. The player waits for the model, so its responses have to be quick |
@@ -83,7 +83,7 @@ The rules for both, including bad calls, are under [Agent](docs/spec.md#agent) i
 
 The coach should feel quick, so the aim is for **each response to take under 10 seconds**. The [limits on turns and positions](docs/spec.md#agent) are low for that reason: the model can test fewer ideas, but it already starts with Stockfish's best moves for each mistake. If responses take longer than that, the design needs to change. The time limit for a whole run is a hard stop, not the expected wait.
 
-On the last turn, the tools are still listed in the request but marked as not to be used, as removing them could make the model read the whole conversation again. With one chance to fix its answer, that's four responses at most.
+On the last turn, the tools are still listed in the request but marked as not to be used, as removing them could make the model read the whole conversation again. With one response for the second question, and one chance to fix each answer, that's six responses at most.
 
 The limits and the search depth are starting points, to be adjusted once a real model has been tried.
 

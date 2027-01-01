@@ -1,5 +1,13 @@
 import { Chess } from "chess.js";
-import { answerFormat, checkAnswer, MOST, type Moment } from "./answer";
+import {
+  betterMoveFormat,
+  checkBetterMoves,
+  checkMistakes,
+  mistakeFormat,
+  MOST,
+  type CheckedAnswer,
+  type Moment,
+} from "./answer";
 import type { FinishedGame } from "./backup";
 import { describeMoves } from "./describeMoves";
 import { createFallback, type Fallback } from "./fallback";
@@ -7,7 +15,7 @@ import { findMistakes, inOrder, type Mistake } from "./mistakeFinder";
 import type { Message, Model, Reply } from "./model";
 import { createResults, type Results } from "./results";
 import type { Stockfish } from "./stockfish";
-import { createTools, describeLine, MAX_POSITIONS, type Tools } from "./tools";
+import { createTools, describeFirstMove, describeLine, MAX_POSITIONS, type Tools } from "./tools";
 import { describeOutcome, describeTime } from "./words";
 
 /** How a run ended. */
@@ -39,10 +47,13 @@ function describeChoice(mistakeCount: number): string {
   return "Choose the two or three with the most useful lessons, not just the biggest.";
 }
 
-/** The coach's instructions, for a game with this many mistakes on the list. */
-export const instructionsFor = (
-  mistakeCount: number,
-) => `You are a kind and knowledgeable chess coach. You want to help the player understand their game and improve.
+const ROLE =
+  "You are a kind and knowledgeable chess coach. You want to help the player understand their game and improve.";
+const TONE =
+  'Speak to the player as "you". Be warm, honest and specific. Use plain words, and explain any chess term you use. Keep each part to two or three sentences.';
+
+/** For the first question: what went wrong, in a game with this many mistakes on the list. */
+export const mistakeInstructions = (mistakeCount: number) => `${ROLE}
 
 You will get up to five mistakes from one finished game. Each has a description of the position, the move played, better moves, Stockfish's scores, the moves that could follow, what happens in those moves, and the player's time left. In all of it, "you" is the player.
 
@@ -50,14 +61,26 @@ ${describeChoice(mistakeCount)}
 
 For each one, explain:
 - what went wrong, using the moves that could follow
-- why the better move works
 - one thing to check before moving that would have caught this mistake
 
-Speak to the player as "you". Be warm, honest and specific. Use plain words, and explain any chess term you use. Keep each part to two or three sentences. Mention time only if being short of it mattered.
+${TONE} Mention time only if being short of it mattered.
 
 Use only moves and facts you were given or got from Stockfish. If you want to test an idea, ask Stockfish. If you're not sure, don't guess. You can use tools in ${MAX_TURNS} turns at most, and ask about ${MAX_POSITIONS} positions in all, so ask everything you need together.
 
-${answerFormat(mistakeCount)}`;
+${mistakeFormat(mistakeCount)}`;
+
+/** For the second question: why the better moves work, for the mistakes that were chosen. */
+export const betterMoveInstructions = (chosenCount: number) => `${ROLE}
+
+You will get ${chosenCount === 1 ? "one mistake" : `${chosenCount} mistakes`} from one finished game. Each has a description of the position, the move played, better moves, Stockfish's scores, the moves that could follow each better move, and what happens in those moves. In all of it, "you" is the player.
+
+For each one, explain why the better move works, using the moves that could follow.
+
+${TONE}
+
+Use only moves and facts you were given. If you're not sure, don't guess.
+
+${betterMoveFormat(chosenCount)}`;
 
 export const ANSWER_NOW =
   "You can't use any more tools. Write your answer now, from what you have.";
@@ -126,17 +149,60 @@ function startTimer(pageClosed?: AbortSignal): Timer {
 type Run = { stockfish: Stockfish; model: Model; results: Results; time: Timer };
 
 /**
- * The model's answer, checked, after one chance to fix it (CHECK-04). If the fix fails or runs
- * out of time, what passed the first time is kept (CHECK-05).
+ * Asks what went wrong, then why the better moves work, and joins the two answers. They're asked
+ * separately, as the model mixes up what followed the move played and what would follow a better
+ * one if it sees both (AGENT-09).
  */
 async function explain(game: FinishedGame, mistakes: Mistake[], run: Run) {
   const { stockfish, model, results, time } = run;
-  const messages = firstMessages(game, mistakes, results);
-  const check = ({ content }: Reply) => checkAnswer(content, mistakes, results, game.playerColor);
+  const tools = createTools(game, stockfish, results, mistakes);
 
-  const tools = createTools(game, stockfish, results);
-  const answer = await time.limit(askUntilAnswered(messages, tools, model, time.signal));
-  const first = check(answer);
+  const aboutMistakes = firstMessages(game, mistakes, results);
+  const wrong = await fixOnce(
+    aboutMistakes,
+    await time.limit(askUntilAnswered(aboutMistakes, tools, model, time.signal)),
+    (text) => checkMistakes(text, mistakes),
+    tools,
+    run,
+  );
+  const chosen = mistakes.filter((mistake) =>
+    wrong.moments.some(({ moveNumber }) => moveNumber === mistake.moveNumber),
+  );
+  if (!chosen.length) return { ...wrong, moments: [] };
+
+  time.signal.throwIfAborted();
+  const aboutBetterMoves = secondMessages(game, chosen, results);
+  const options = { tools: tools.list, canUseTools: false, signal: time.signal };
+  const better = await fixOnce(
+    aboutBetterMoves,
+    await time.limit(model.chat(aboutBetterMoves, options)),
+    (text) => checkBetterMoves(text, chosen, results, game.playerColor),
+    tools,
+    run,
+  );
+  const moments: Moment[] = better.moments.map((betterMove) => ({
+    ...wrong.moments.find(({ moveNumber }) => moveNumber === betterMove.moveNumber)!,
+    ...betterMove,
+  }));
+  return {
+    moments,
+    leftOut: wrong.leftOut + chosen.length - moments.length,
+    problems: [...wrong.problems, ...better.problems],
+  };
+}
+
+/**
+ * The model's answer, checked, after one chance to fix it (CHECK-04). If the fix fails or runs
+ * out of time, what passed the first time is kept (CHECK-05).
+ */
+async function fixOnce<Part>(
+  messages: Message[],
+  answer: Reply,
+  check: (text: string) => CheckedAnswer<Part>,
+  tools: Tools,
+  { model, time }: Run,
+): Promise<CheckedAnswer<Part>> {
+  const first = check(answer.content);
   if (!first.problems.length) return first;
 
   messages.push(
@@ -153,7 +219,7 @@ async function explain(game: FinishedGame, mistakes: Mistake[], run: Run) {
   );
   try {
     const options = { tools: tools.list, canUseTools: false, signal: time.signal };
-    const second = check(await time.limit(model.chat(messages, options)));
+    const second = check((await time.limit(model.chat(messages, options))).content);
     if (second.moments.length < first.moments.length) return first;
     // It may have fixed its answer by dropping what failed, which still counts as left out.
     const tried = Math.min(first.moments.length + first.leftOut, MOST);
@@ -201,13 +267,27 @@ export function firstMessages(
   results: Results,
 ): Message[] {
   return [
-    { role: "system", content: instructionsFor(mistakes.length) },
-    { role: "user", content: describeMistakes(game, mistakes, results) },
+    { role: "system", content: mistakeInstructions(mistakes.length) },
+    { role: "user", content: describeMistakes(game, mistakes, results, "played") },
   ];
 }
 
-/** The mistake finder's list, biggest first, with the facts about each (AGENT-01). */
-function describeMistakes(game: FinishedGame, mistakes: Mistake[], results: Results): string {
+/** What the model is sent for the second question, about the mistakes it chose. */
+const secondMessages = (game: FinishedGame, chosen: Mistake[], results: Results): Message[] => [
+  { role: "system", content: betterMoveInstructions(chosen.length) },
+  { role: "user", content: describeMistakes(game, chosen, results, "better") },
+];
+
+/**
+ * The mistakes, biggest first, with the facts about each (AGENT-01). What follows is given either
+ * for the move played or for the better moves. The others get only a name and a score (AGENT-09).
+ */
+function describeMistakes(
+  game: FinishedGame,
+  mistakes: Mistake[],
+  results: Results,
+  followed: "played" | "better",
+): string {
   const { playerColor: player, outcome } = game;
   return [
     `You played ${player === "w" ? "White" : "Black"}. ${describeOutcome(outcome, player)} Your biggest mistakes, with scores in pawns, where plus is good for you:`,
@@ -215,16 +295,31 @@ function describeMistakes(game: FinishedGame, mistakes: Mistake[], results: Resu
       const { after, lines } = results.get(resultId)!;
       const chess = new Chess();
       for (const move of after) chess.move(move);
+      const time = describeTime(timeLeftMs);
+      const playedFacts =
+        followed === "played"
+          ? [
+              `Move ${moveNumber}, with ${time} left. You played ${describeLine(played, player)}.`,
+              describeMoves(chess, played.moves, player),
+            ]
+          : [
+              `Move ${moveNumber}, with ${time} left. You played ${describeFirstMove(played, player)}.`,
+            ];
+      // The move played can be one of the best moves too, and it still gets only a name and a score.
+      const betterFacts = lines.flatMap((line, index) =>
+        followed === "better" && line.moves[0] !== played.moves[0]
+          ? [
+              `${index + 1}. ${describeLine(line, player)}`,
+              describeMoves(chess, line.moves, player),
+            ]
+          : [`${index + 1}. ${describeFirstMove(line, player)}`],
+      );
       return [
-        `Move ${moveNumber}, with ${describeTime(timeLeftMs)} left. You played ${describeLine(played, player)}.`,
-        describeMoves(chess, played.moves, player),
+        ...playedFacts,
         "The position before it:",
         position,
         `Result ${resultId}. Stockfish's best moves there:`,
-        ...lines.flatMap((line, index) => [
-          `${index + 1}. ${describeLine(line, player)}`,
-          describeMoves(chess, line.moves, player),
-        ]),
+        ...betterFacts,
       ].join("\n");
     }),
   ].join("\n\n");

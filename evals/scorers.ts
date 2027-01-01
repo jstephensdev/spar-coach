@@ -28,8 +28,12 @@ export function scoreCoaching(
     "Moments kept": moments.length ? moments.length / (moments.length + leftOut) : 0,
     "Key mistakes explained": share(keyMoves, (move) => explained.includes(move)),
     "Tool calls that worked": scoreCalls(results),
+    // Only right after it used one. It can't use them for a fix or the second question either, but
+    // then it has nothing to stop.
     "Stopped using tools when told": share(
-      responses.filter(({ canUseTools, reply }) => !canUseTools && reply),
+      responses.filter(
+        ({ canUseTools, toolResults, reply }) => !canUseTools && toolResults.length && reply,
+      ),
       ({ reply }) => !reply!.toolCalls.length,
     ),
     "Under 10 seconds": scoreSpeed(responses),

@@ -37,7 +37,10 @@ const answer = (...moments: object[]): Reply => ({
   toolCalls: [],
 });
 const GOOD = answer(moment(3, "A2"), moment(7, "A1"));
+/** Half of it fails the check on the better moves, which come second. */
 const HALF = answer(moment(3, "A2"), moment(7, "A1", "h3"));
+/** Half of it fails the check on what went wrong, which comes first. */
+const HALF_WRONG = answer(moment(3, "A2"), { ...moment(7, "A1"), why_mistake: "" });
 const use = (name: string, args: object | string = {}): Reply => ({
   content: "",
   toolCalls: [
@@ -96,7 +99,7 @@ test("a good answer gets full scores", async () => {
 });
 
 test("an answer that needed its fix didn't pass the first time", async () => {
-  const { scores } = await coach(HALF, GOOD);
+  const { scores } = await coach(GOOD, HALF, GOOD);
 
   expect(scores).toMatchObject({ "Passed the first time": 0, "Passed in the end": 1 });
 });
@@ -124,7 +127,7 @@ test.each<[string, Reply]>([
 
 test.each([
   ["at once", [new UnavailableError("Stopped")]],
-  ["during the fix", [HALF, new UnavailableError("Stopped")]],
+  ["during the fix", [GOOD, HALF, new UnavailableError("Stopped")]],
 ])("a game where the service can't be used %s isn't scored or judged", async (_, replies) => {
   const result = await coach(...replies);
 
@@ -191,7 +194,7 @@ test("tool calls are scored, and so is using them after being told to stop", asy
 
   expect(scores).toMatchObject({
     "Tool calls that worked": 0.5,
-    "Stopped using tools when told": 0.5,
+    "Stopped using tools when told": 0,
     "Passed the first time": 0,
     "Passed in the end": 1,
   });
@@ -210,7 +213,8 @@ test("a call that Stockfish failed on isn't counted, and isn't a fact", async ()
   const { scores, facts } = await runGame(GAME, failing, fakeModel(position, GOOD).model);
 
   expect(scores).toMatchObject({ "Tool calls that worked": null, "Passed in the end": 1 });
-  expect(facts).toHaveLength(1);
+  // Only what the coach gave it with each question.
+  expect(facts).toHaveLength(2);
 });
 
 test("a response of 10 seconds or more is slow", async () => {
@@ -236,7 +240,8 @@ test("the judge gets all the coach was told and the explanation, for each moment
 
   expect(judge.asked).toHaveLength(2);
   const told = judge.asked[0]!.at(-1)!.content;
-  expect(told).toContain(asked[0]![1]!.content); // Every line Stockfish listed.
+  expect(told).toContain(asked[0]![1]!.content); // What followed each move played.
+  expect(told).toContain(asked[3]![1]!.content); // What would follow each better move.
   expect(told).toContain(asked[1]!.at(-1)!.content); // What get_game gave.
   expect(told).toContain("about move 3, when you played Qxe5+");
   // Neither the call that failed nor the coach's own orders are facts.
@@ -283,7 +288,12 @@ const NF3 = { tool: "analyze_position", moveNumber: 3, moves: ["Nf3"] };
 
 test.each<[string, TurnCase["expected"], Reply, object]>([
   ["answers", "answer", GOOD, { "Answered without tools": 1, "Answer passed the checks": 1 }],
-  ["gets it wrong", "answer", HALF, { "Answered without tools": 1, "Answer passed the checks": 0 }],
+  [
+    "gets it wrong",
+    "answer",
+    HALF_WRONG,
+    { "Answered without tools": 1, "Answer passed the checks": 0 },
+  ],
   [
     "uses a tool it doesn't need",
     "answer",
@@ -386,7 +396,9 @@ test("a run is saved, and the next one is compared with it", async () => {
     isFinished: true,
     cases: [{ kind: "turn" }, { kind: "game", coaching: { kind: "explained" } }],
   });
-  expect(last!.instructions).toContain("chess coach");
+  // What it's told for both questions.
+  expect(last!.instructions).toContain('"why_mistake"');
+  expect(last!.instructions).toContain('"why_better"');
 });
 
 test("without a judge, the explanations aren't judged, and the other scores are still compared", async () => {
@@ -440,7 +452,7 @@ test("cases that fail are listed but not scored, and the rest are kept", async (
   expect(text).toMatch(/Passed in the end +100%/);
   expect(readLastRun(folder).last!.cases).toHaveLength(3);
   // All the coaching comes before any judging.
-  expect(order).toEqual(["coach", "coach", "judge", "judge", "judge", "judge"]);
+  expect(order).toEqual([...Array(4).fill("coach"), ...Array(4).fill("judge")]);
 });
 
 test("a damaged file isn't compared with", () => {
@@ -555,7 +567,7 @@ test("with nothing better, a finished run with an outage is compared with", () =
 
 test("errors that count against the model are listed", async () => {
   const models = {
-    coach: { name: "coach", model: fakeModel(GOOD, new Error("Too long")).model },
+    coach: { name: "coach", model: fakeModel(GOOD, GOOD, new Error("Too long")).model },
     judge: { name: "judge", model: fakeModel(verdict(true)).model },
   };
   const cases = { games: [GAME, { ...GAME, id: "long" }], turns: [] };
@@ -583,8 +595,8 @@ test("what's done is saved along the way, so stopping a run loses little", async
 
   await runEvals({ games: [GAME], turns: [turn({})] }, { ...models, stockfish }, folder);
 
-  // Before the game, and then before each of the judge's two verdicts.
-  expect(seen.map(({ cases }) => cases.length)).toEqual([1, 2, 2]);
+  // Before each of the game's two questions, and then before each of the judge's two verdicts.
+  expect(seen.map(({ cases }) => cases.length)).toEqual([1, 1, 2, 2]);
   expect(seen.every(({ isFinished }) => !isFinished)).toBe(true);
   expect(readdirSync(folder)).toHaveLength(1);
 });
