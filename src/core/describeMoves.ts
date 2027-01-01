@@ -14,6 +14,7 @@ export function describeMoves(chess: Chess, moves: readonly string[], player: Co
   const won: PieceSymbol[] = [];
   const lost: PieceSymbol[] = [];
   let isMidTrade = false;
+  let isPromoted = false;
 
   for (const [index, san] of moves.entries()) {
     const isShown = index <= MOVES_SHOWN;
@@ -24,6 +25,7 @@ export function describeMoves(chess: Chess, moves: readonly string[], player: Co
     if (!isShown && !isMidTrade) break;
 
     if (move.captured) (move.color === player ? won : lost).push(move.captured);
+    if (move.promotion) isPromoted = true;
     const isMate = board.isCheckmate();
     if (move.captured || move.promotion || isMate) events.push(describeMove(move, player));
     if (isMate) events.push(`that's checkmate, and you ${move.color === player ? "win" : "lose"}`);
@@ -32,7 +34,9 @@ export function describeMoves(chess: Chess, moves: readonly string[], player: Co
   if (!events.length) return "What happens: nothing is captured.";
   const isOver = board.isCheckmate();
   if (!isOver && !isMidTrade && (won.length || lost.length)) {
-    events.push(describeTotal(won, lost));
+    // A new queen changes what each side has, even when the captures are equal.
+    const isEven = !isPromoted && isEvenTrade(won, lost);
+    events.push(isEven ? describeEvenTrade(won, lost) : describeTotal(won, lost));
   }
   const [first, ...rest] = events;
   return `What happens: ${[first, ...rest.map(capitalize)].join(". ")}.`;
@@ -52,6 +56,22 @@ function describeMove(move: Move, player: Color): string {
     return `${mover} takes ${taken} on ${square} in passing`;
   }
   return `${mover} takes ${taken} on ${move.to}${becomes}`;
+}
+
+/** Whether both sides lose the same, counting a bishop and a knight as equal. */
+function isEvenTrade(won: readonly PieceSymbol[], lost: readonly PieceSymbol[]): boolean {
+  const toComparable = (pieces: readonly PieceSymbol[]) =>
+    pieces
+      .map((piece) => (piece === "b" ? "n" : piece))
+      .sort()
+      .join();
+  return toComparable(won) === toComparable(lost);
+}
+
+/** Such as "in all, it's an even trade: you lose a knight, and the bot loses a bishop". */
+function describeEvenTrade(won: readonly PieceSymbol[], lost: readonly PieceSymbol[]): string {
+  // "Win" is left out, as the model repeats it as if the player came out ahead.
+  return `in all, it's an even trade: you lose ${joinWords(countPieces(lost))}, and the bot loses ${joinWords(countPieces(won))}`;
 }
 
 /** Such as "in all, you lose a queen, and win a pawn". */

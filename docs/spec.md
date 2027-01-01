@@ -28,7 +28,7 @@ What the coach does, as numbered acceptance criteria: behavior a person or a tes
 - **FACT-03** The result for each mistake on the mistake finder's list is saved for the run with its own ID, such as `A3`. The model isn't given the IDs.
 - **FACT-04** The move the player made also has a score from Stockfish, even when it isn't one of the best three, and the line that follows it, starting with the opponent's best reply.
 - **FACT-05** Every position given to the model comes with a plain description, worked out by code: where each piece is, what has been captured, and which pieces are attacked and undefended.
-- **FACT-06** Every line of play given to the model also says what happens in it, worked out by code: each capture, promotion and checkmate, whose it is, and what the player wins and loses in all. It covers the moves shown, and any captures that come straight after a capture at the end. If the line stops during those, or ends in checkmate, the total is left out. It gives facts only, never a type of mistake or advice.
+- **FACT-06** Every line of play given to the model also says what happens in it, worked out by code: each capture, promotion and checkmate, whose it is, and what the player wins and loses in all. If both sides lose the same, counting a bishop and a knight as equal, and no pawn is promoted, it says the trade is even. It covers the moves shown, and any captures that come straight after a capture at the end. If the line stops during those, or ends in checkmate, the total is left out. It gives facts only, never a type of mistake or advice.
 
 ## Mistake finder
 

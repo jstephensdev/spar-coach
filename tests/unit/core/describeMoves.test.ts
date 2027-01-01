@@ -34,6 +34,26 @@ test("FACT-06: pieces of the same kind are counted, strongest first", () => {
   );
 });
 
+test("FACT-06: says when a trade is even", () => {
+  expect(describe("e4 d5", "exd5 Qxd5 Nc3")).toMatch(
+    /In all, it's an even trade: you lose a pawn, and the bot loses a pawn\.$/,
+  );
+});
+
+test("FACT-06: a bishop for a knight is an even trade", () => {
+  expect(describe("e4 e5 Nf3 Nc6 Bb5 a6", "Bxc6 dxc6 d3")).toMatch(
+    /In all, it's an even trade: you lose a bishop, and the bot loses a knight\.$/,
+  );
+});
+
+test("FACT-06: a trade isn't even if a pawn is promoted", () => {
+  const before = "a4 b5 axb5 a6 bxa6 Bb7 axb7 Nc6 h3 g6 h4 Bg7";
+
+  expect(describe(before, "bxa8=Q Bxb2 h5 Bxa1 hxg6 Nf6 d3")).toMatch(
+    /In all, you lose a rook and a pawn, and win a rook and a pawn\.$/,
+  );
+});
+
 test("FACT-06: says when nothing is captured", () => {
   expect(describe("e4 e5", "Nf3 Nc6 Bb5")).toBe("What happens: nothing is captured.");
 });

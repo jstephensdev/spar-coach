@@ -102,16 +102,17 @@ Only compare scores from the same reviewer, as another may be stricter.
 
 ### Results
 
-With `google/gemma-4-e2b` on the ten made-up games, on January 1, 2027. "Before" is two runs of the old design, and "Agent loop" is one run of the current one.
+With `google/gemma-4-e2b` on the ten made-up games, on January 1, 2027. "Before" is two runs of the old design, "Agent loop" is one run of the current one, and "Even trades" is two runs after the tools began to say when a trade is even.
 
-| Measure | Before | Agent loop |
-|---|---|---|
-| Games where the model used its tools | None | 10 of 10 |
-| Key mistakes explained | 100% | 100% |
-| Slowest response | 12.5 seconds | 3.9 seconds |
-| Explanations that were true | 17 of 42 (40%) | 8 of 19 (42%) |
+| Measure | Before | Agent loop | Even trades |
+|---|---|---|---|
+| Games where the model used its tools | None | 10 of 10 | 20 of 20 |
+| Key mistakes explained | 100% | 100% | 100% |
+| Slowest response | 12.5 seconds | 3.9 seconds | 4.7 seconds |
+| Explanations that were true | 17 of 42 (40%) | 8 of 19 (42%) | 18 of 36 (50%) |
+| Explanations that called an even trade a gain | Not counted | 9 of 19 | 3 of 36 |
 
-The 8 of 19 is a quick check by one AI agent. Most of the false ones called an even trade a win.
+One AI agent marked the last two columns, knowing which was which, and nobody has checked its marks. The rise from 42% to 50% is too small to tell from chance with this few explanations. Most of the explanations that are still false get the captures wrong.
 
 What earlier runs showed:
 
