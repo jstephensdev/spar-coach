@@ -4,7 +4,7 @@
 
 [Spar](https://github.com/jstephensdev/spar), a chess app with a bot that adapts to your rating, lets you replay a game but doesn't say where it turned or why. Spar Coach reads a backup from Spar. Choose a finished game, and Stockfish finds your biggest mistakes, with a better move for each. If you connect an AI model, it picks the ones with the most useful lessons and explains them.
 
-> **Status:** it works, and it's still being improved. In a [first run with a real model](CONTRIBUTING.md#first-results), responses were much slower than the goal and many explanations were wrong. Finding mistakes with Stockfish works without a model. See [what's next](#whats-next).
+> **Status:** it works, and it's still being improved. In [tests with a real model](CONTRIBUTING.md#first-results), most responses now take under 10 seconds and most of the advice is useful, but more than half of the explanations still say something wrong. Finding mistakes with Stockfish works without a model. See [what's next](#whats-next).
 
 ## Features
 
@@ -73,7 +73,7 @@ This is optional. The example settings are for `google/gemma-4-e2b` in [LM Studi
 
 The line above your games says whether the model is connected, and what to do if it isn't.
 
-**To use another model,** change its address and name in `.env`, and add a key if it needs one. Any service with an OpenAI-style API should work. If it isn't on your computer, the game you choose is sent to it, and the page tells you before you choose one.
+**To use another model,** change its address and name in `.env`, and add a key if it needs one. `MODEL_REASONING=none` turns off the model's thinking, so that it answers much sooner. Remove that line if the service refuses it. Any service with an OpenAI-style API should work. If it isn't on your computer, the game you choose is sent to it, and the page tells you before you choose one.
 
 ## Documentation
 
@@ -85,7 +85,8 @@ Built with TypeScript, React, Vite, Node, chess.js, Stockfish and Docker.
 
 ## What's next
 
-- [ ] **Make the model faster and better at using its tools:** in the first run, no response took under 10 seconds. It used no tools while coaching whole games, and usually made the wrong call when asked to use one
+- [ ] **Make more of the explanations true:** more than half still say something wrong, such as who made a move or which piece was lost
+- [ ] **Make the model better at using its tools:** it rarely uses them while coaching whole games, and usually makes the wrong call when asked to use one
 - [x] **Run the evals with it:** the first scores are what later changes are compared with
 - [ ] **Read the coaching on real games:** check that the explanations are true, clear and useful, and improve the model's instructions if they aren't
 - [ ] **Try it on Linux and Windows,** including reaching LM Studio from Docker: it's set up for both, but has only been run on a Mac so far

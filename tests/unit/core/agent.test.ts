@@ -128,7 +128,7 @@ test("AGENT-01, ANSWER-01: it starts with the mistakes found, and gives the mode
   expect(user!.role).toBe("user");
 });
 
-test("AGENT-01, FACT-01, FACT-05: each mistake comes with its facts, biggest first", async () => {
+test("AGENT-01, FACT-01, FACT-05, FACT-06: each mistake comes with its facts, biggest first", async () => {
   const { model, turns } = fakeModel(answer(ROOK, QUEEN));
 
   await coachGame(GAME, fakeStockfish().stockfish, model);
@@ -139,13 +139,42 @@ test("AGENT-01, FACT-01, FACT-05: each mistake comes with its facts, biggest fir
   expect(told).toContain(
     [
       "Move 3, with 7:00 left. You played Qxe5+ (0.00).",
+      "What happens: your queen takes the bot's pawn on e5.",
       "The position before it:",
       "Your pieces (White): king e1; queen h5;",
     ].join("\n"),
   );
-  expect(told).toContain("Result A2. Stockfish's best moves there:\n1. a3 (+3.00)");
+  expect(told).toContain(
+    "Result A2. Stockfish's best moves there:\n1. a3 (+3.00)\nWhat happens: nothing is captured.",
+  );
   // Moves are never written the way Stockfish does.
   expect(told).not.toMatch(/\b[a-h][1-8][a-h][1-8]\b/);
+});
+
+test("ANSWER-01, ANSWER-05: the model is asked for only as many moments as there are mistakes", async () => {
+  const one = fakeModel(answer(ROOK));
+  const two = fakeModel(answer(ROOK, QUEEN));
+
+  await coachGame(GAME, fakeStockfish({ 12: 500 }).stockfish, one.model);
+  await coachGame(GAME, fakeStockfish().stockfish, two.model);
+
+  const forOne = one.turns[0]!.messages[0]!.content;
+  expect(forOne).toContain("There's only one mistake, so explain that one.");
+  expect(forOne).toContain("with one moment:");
+  expect(forOne).not.toContain("two or three with");
+  const forTwo = two.turns[0]!.messages[0]!.content;
+  expect(forTwo).toContain("There are two mistakes, so explain both.");
+  expect(forTwo).toContain("with two moments:");
+});
+
+test("ANSWER-02: the model is asked for something to check before moving", async () => {
+  const { model, turns } = fakeModel(answer(ROOK, QUEEN));
+
+  await coachGame(GAME, fakeStockfish().stockfish, model);
+
+  expect(turns[0]!.messages[0]!.content).toContain(
+    "- one thing to check before moving that would have caught this mistake",
+  );
 });
 
 test("FACT-01: the model is shown at most seven of the moves that follow", async () => {

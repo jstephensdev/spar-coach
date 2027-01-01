@@ -1,5 +1,6 @@
 import { Chess, type Color } from "chess.js";
 import { outcomeOf, type FinishedGame } from "./backup";
+import { describeMoves, MOVES_SHOWN } from "./describeMoves";
 import { describePosition } from "./describePosition";
 import { CLOSE_DEPTH, toReadable } from "./mistakeFinder";
 import type { FailedBy, Tool, ToolCall } from "./model";
@@ -25,9 +26,6 @@ export type Tools = {
 
 /** Kept low so that a review is quick (AGENT-04). */
 export const MAX_POSITIONS = 4;
-
-/** How many of the moves that follow the model is shown, so that results stay short. */
-const MOVES_SHOWN = 7;
 
 /** The model's only two tools, for the chosen game (AGENT-02). */
 export function createTools(game: FinishedGame, stockfish: Stockfish, results: Results): Tools {
@@ -149,7 +147,10 @@ async function analyzePosition(
     `Result ${id}. The position ${place}. It's ${turn} turn.`,
     position,
     "Stockfish's best moves here, with scores in pawns, where plus is good for you:",
-    ...lines.map((line, index) => `${index + 1}. ${describeLine(line, player)}`),
+    ...lines.flatMap((line, index) => [
+      `${index + 1}. ${describeLine(line, player)}`,
+      describeMoves(chess, line.moves, player),
+    ]),
   ].join("\n");
   return { text, askedStockfish: true };
 }

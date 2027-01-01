@@ -1,5 +1,7 @@
-import { ANSWER_FORMAT, checkAnswer, MOST, type Moment } from "./answer";
+import { Chess } from "chess.js";
+import { answerFormat, checkAnswer, MOST, type Moment } from "./answer";
 import type { FinishedGame } from "./backup";
+import { describeMoves } from "./describeMoves";
 import { createFallback, type Fallback } from "./fallback";
 import { findMistakes, inOrder, type Mistake } from "./mistakeFinder";
 import type { Message, Model, Reply } from "./model";
@@ -30,22 +32,32 @@ const MAX_TURNS = 2;
 /** From the start, including finding the mistakes (AGENT-06). */
 export const TIME_MS = 60_000;
 
-const INSTRUCTIONS = `You are a kind and knowledgeable chess coach. You want to help the player understand their game and improve.
+/** What to explain, as small models make up more if they're asked for more than there are. */
+function describeChoice(mistakeCount: number): string {
+  if (mistakeCount < 2) return "There's only one mistake, so explain that one.";
+  if (mistakeCount === 2) return "There are two mistakes, so explain both.";
+  return "Choose the two or three with the most useful lessons, not just the biggest.";
+}
 
-You will get up to five mistakes from one finished game. Each has a description of the position, the move played, better moves, Stockfish's scores, the moves that could follow, and the player's time left. In all of it, "you" is the player.
+/** The coach's instructions, for a game with this many mistakes on the list. */
+export const instructionsFor = (
+  mistakeCount: number,
+) => `You are a kind and knowledgeable chess coach. You want to help the player understand their game and improve.
 
-Choose the two or three with the most useful lessons, not just the biggest. If there are fewer than two, explain what you have.
+You will get up to five mistakes from one finished game. Each has a description of the position, the move played, better moves, Stockfish's scores, the moves that could follow, what happens in those moves, and the player's time left. In all of it, "you" is the player.
+
+${describeChoice(mistakeCount)}
 
 For each one, explain:
 - what went wrong, using the moves that could follow
 - why the better move works
-- how to spot or avoid this mistake next time
+- one thing to check before moving that would have caught this mistake
 
 Speak to the player as "you". Be warm, honest and specific. Use plain words, and explain any chess term you use. Keep each part to two or three sentences. Mention time only if being short of it mattered.
 
 Use only moves and facts you were given or got from Stockfish. If you want to test an idea, ask Stockfish. If you're not sure, don't guess. You can use tools in ${MAX_TURNS} turns at most, and ask about ${MAX_POSITIONS} positions in all, so ask everything you need together.
 
-${ANSWER_FORMAT}`;
+${answerFormat(mistakeCount)}`;
 
 export const ANSWER_NOW =
   "You can't use any more tools. Write your answer now, from what you have.";
@@ -189,7 +201,7 @@ export function firstMessages(
   results: Results,
 ): Message[] {
   return [
-    { role: "system", content: INSTRUCTIONS },
+    { role: "system", content: instructionsFor(mistakes.length) },
     { role: "user", content: describeMistakes(game, mistakes, results) },
   ];
 }
@@ -199,16 +211,21 @@ function describeMistakes(game: FinishedGame, mistakes: Mistake[], results: Resu
   const { playerColor: player, outcome } = game;
   return [
     `You played ${player === "w" ? "White" : "Black"}. ${describeOutcome(outcome, player)} Your biggest mistakes, with scores in pawns, where plus is good for you:`,
-    ...mistakes.map(({ moveNumber, resultId, played, timeLeftMs, position }) =>
-      [
+    ...mistakes.map(({ moveNumber, resultId, played, timeLeftMs, position }) => {
+      const { after, lines } = results.get(resultId)!;
+      const chess = new Chess();
+      for (const move of after) chess.move(move);
+      return [
         `Move ${moveNumber}, with ${describeTime(timeLeftMs)} left. You played ${describeLine(played, player)}.`,
+        describeMoves(chess, played.moves, player),
         "The position before it:",
         position,
         `Result ${resultId}. Stockfish's best moves there:`,
-        ...results
-          .get(resultId)!
-          .lines.map((line, index) => `${index + 1}. ${describeLine(line, player)}`),
-      ].join("\n"),
-    ),
+        ...lines.flatMap((line, index) => [
+          `${index + 1}. ${describeLine(line, player)}`,
+          describeMoves(chess, line.moves, player),
+        ]),
+      ].join("\n");
+    }),
   ].join("\n\n");
 }

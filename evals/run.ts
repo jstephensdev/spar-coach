@@ -15,6 +15,7 @@ async function findModel(env: Record<string, string | undefined>, prefix: "MODEL
     MODEL_URL: env[`${prefix}_URL`],
     MODEL_NAME: env[`${prefix}_NAME`],
     MODEL_KEY: env[`${prefix}_KEY`],
+    MODEL_REASONING: env[`${prefix}_REASONING`],
   });
   const wrong = problem ?? (await coach?.findProblem());
   if (wrong) throw new Error(wrong.replaceAll("MODEL_", `${prefix}_`));

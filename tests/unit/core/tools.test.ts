@@ -106,7 +106,7 @@ test.each<[string, Outcome]>([
   expect((await toolsFor(gameOf(GAME, "w", outcome)).run("get_game")).text).toContain(expected);
 });
 
-test("FACT-01, FACT-03, FACT-05, AGENT-08: a move number gives the position the player faced", async () => {
+test("FACT-01, FACT-03, FACT-05, FACT-06, AGENT-08: a move number gives the position the player faced", async () => {
   const { stockfish, asked } = fakeStockfish([
     { score: { centipawns: 35 }, moves: ["f1b5", "a7a6"] },
     { score: { centipawns: -120 }, moves: ["d2d4"] },
@@ -126,8 +126,11 @@ test("FACT-01, FACT-03, FACT-05, AGENT-08: a move number gives the position the 
   expect(lines.slice(6)).toEqual([
     "Stockfish's best moves here, with scores in pawns, where plus is good for you:",
     "1. Bb5 (+0.35), then a6",
+    "What happens: nothing is captured.",
     "2. d4 (-1.20)",
+    "What happens: nothing is captured.",
     "3. Nc3 (0.00)",
+    "What happens: nothing is captured.",
   ]);
   expect(results.get("A1")).toEqual({
     after: ["e4", "e5", "Nf3", "Nc6"],
@@ -183,7 +186,7 @@ test("FACT-01: a long line is shortened for the model, but saved whole", async (
 
   const { text } = await analyze({ move_number: 3 });
 
-  expect(text).toMatch(/1\. Bb5 \(\+0\.35\), then a6 Ba4 Nf6 O-O Be7 Re1 b5$/);
+  expect(text).toMatch(/1\. Bb5 \(\+0\.35\), then a6 Ba4 Nf6 O-O Be7 Re1 b5\n/);
   expect(results.get("A1")!.lines[0]!.moves).toHaveLength(10);
 });
 

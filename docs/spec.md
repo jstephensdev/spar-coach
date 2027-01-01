@@ -28,6 +28,7 @@ What the coach does, as numbered acceptance criteria: behavior a person or a tes
 - **FACT-03** Every result is saved for the run with its own ID, such as `A3`, including one for each mistake on the mistake finder's list.
 - **FACT-04** The move the player made also has a score from Stockfish, even when it isn't one of the best three, and the line that follows it, starting with the opponent's best reply.
 - **FACT-05** Every position given to the model comes with a plain description, worked out by code: where each piece is, what has been captured, and which pieces are attacked and undefended.
+- **FACT-06** Every line of play given to the model also says what happens in it, worked out by code: each capture, promotion and checkmate, whose it is, and what the player wins and loses in all. It covers the moves shown, and any captures that come straight after a capture at the end. If the line stops during those, or ends in checkmate, the total is left out. It gives facts only, never a type of mistake or advice.
 
 ## Mistake finder
 
@@ -47,6 +48,7 @@ What the coach does, as numbered acceptance criteria: behavior a person or a tes
 - **MODEL-01** Connecting a model takes two settings, its address and name, and its key is optional. Without them the coach still starts, and `PAGE-13` applies. If only one is set, the page says which is missing. The example settings use `google/gemma-4-e2b` in LM Studio on the same computer.
 - **MODEL-02** Changing the model needs no change to the code.
 - **MODEL-03** The key is never logged, shown or sent to the page.
+- **MODEL-04** An optional setting says how much the model thinks before it answers. It's sent with every request if it's set, and not at all if it isn't. The example settings turn thinking off.
 
 ## Agent
 
@@ -69,7 +71,7 @@ What the coach does, as numbered acceptance criteria: behavior a person or a tes
 
 ## Checking the answer
 
-- **CHECK-01** Each moment must name a saved result's ID and a better move.
+- **CHECK-01** Each moment must name a saved result's ID and a better move. The ID can have the word "Result" before it, as in the facts.
 - **CHECK-02** It passes only if that ID exists, is for the position the player faced, and lists that move.
 - **CHECK-03** Scores shown come from the saved result, never from the model's text.
 - **CHECK-04** If any moment fails, the model gets one chance to fix the answer, told what failed. This doesn't extend the 1 minute.

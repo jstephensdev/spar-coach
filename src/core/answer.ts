@@ -3,17 +3,22 @@ import type { Mistake } from "./mistakeFinder";
 import type { Results } from "./results";
 import type { Line, Score } from "./stockfish";
 
-/** What the model is told about how to write its answer. */
-export const ANSWER_FORMAT = `Answer with only this JSON, with two or three moments:
+/**
+ * What the model is told about how to write its answer. The example has no real-looking ID or move,
+ * as small models copy them.
+ */
+export const answerFormat = (
+  mistakeCount: number,
+) => `Answer with only this JSON, with ${describeCount(mistakeCount)}:
 {
   "moments": [
     {
-      "move_number": 12,
-      "result_id": "A3",
-      "better_move": "Nf3",
+      "move_number": 0,
+      "result_id": "The ID of the result.",
+      "better_move": "The better move.",
       "why_mistake": "What went wrong.",
       "why_better": "Why the better move works.",
-      "how_to_improve": "How to spot or avoid this next time."
+      "how_to_improve": "One thing to check before moving that would have caught this mistake."
     }
   ]
 }
@@ -43,6 +48,12 @@ export type CheckedAnswer = {
 
 const FEWEST = 2;
 export const MOST = 3;
+
+/** How many moments an answer needs, which is fewer if fewer mistakes were found (ANSWER-01). */
+function describeCount(mistakeCount: number): string {
+  if (mistakeCount < FEWEST) return "one moment";
+  return mistakeCount < MOST ? "two moments" : "two or three moments";
+}
 
 /**
  * Checks the model's answer against the mistakes found and Stockfish's results. The moves
@@ -77,8 +88,7 @@ export function checkAnswer(
 
   // Fewer are enough if fewer mistakes were found (ANSWER-01).
   if (given.length < Math.min(FEWEST, mistakes.length) || given.length > MOST) {
-    const count = mistakes.length < FEWEST ? "one moment" : "two or three moments";
-    problems.push(`Give ${count}, not ${given.length}.`);
+    problems.push(`Give ${describeCount(mistakes.length)}, not ${given.length}.`);
   }
   return {
     moments: [...passed.values()].slice(0, MOST).sort((a, b) => a.moveNumber - b.moveNumber),
@@ -150,7 +160,8 @@ function checkMoment(
     return "";
   };
 
-  const id = textOf("result_id");
+  // The facts say "Result A1", so the model often copies both words.
+  const id = textOf("result_id").replace(/^result\s+/i, "");
   const move = textOf("better_move");
   const whyMistake = textOf("why_mistake");
   const whyBetter = textOf("why_better");

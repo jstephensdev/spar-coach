@@ -1,14 +1,5 @@
 import type { Chess, Color, PieceSymbol, Square } from "chess.js";
-
-/** Strongest first. */
-const PIECES: [type: PieceSymbol, name: string][] = [
-  ["k", "king"],
-  ["q", "queen"],
-  ["r", "rook"],
-  ["b", "bishop"],
-  ["n", "knight"],
-  ["p", "pawn"],
-];
+import { countPieces, PIECES } from "./words";
 
 type Placed = { type: PieceSymbol; square: Square };
 
@@ -55,12 +46,7 @@ function listCaptured(chess: Chess, color: Color): string {
   const captured = chess
     .history({ verbose: true })
     .flatMap((move) => (move.captured && move.color !== color ? move.captured : []));
-  const counts = PIECES.flatMap(([type, name]) => {
-    const count = captured.filter((piece) => piece === type).length;
-    if (!count) return [];
-    return count > 1 ? `${count} ${name}s` : `a ${name}`;
-  });
-  return counts.join(", ") || "nothing";
+  return countPieces(captured).join(", ") || "nothing";
 }
 
 /** Such as "knight e4, pawn e5". */

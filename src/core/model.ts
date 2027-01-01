@@ -1,5 +1,5 @@
-/** Where the model is, from `.env` (MODEL-01). */
-export type ModelSettings = { url: string; name: string; key?: string };
+/** Where the model is, and how much it should think first, from `.env` (MODEL-01, MODEL-04). */
+export type ModelSettings = { url: string; name: string; key?: string; reasoning?: string };
 
 /** A tool the model can use. `parameters` is a JSON Schema. */
 export type Tool = { name: string; description: string; parameters: object };
@@ -36,7 +36,7 @@ export class UnavailableError extends Error {}
 const UNAVAILABLE = [401, 403, 404, 429, 502, 503, 504];
 
 /** Talks to a model through an OpenAI-style API. */
-export function createModel({ url, name, key }: ModelSettings): Model {
+export function createModel({ url, name, key, reasoning }: ModelSettings): Model {
   const address = addressOf(url, "chat/completions");
   const headers = { "Content-Type": "application/json", ...authorization(key) };
 
@@ -47,6 +47,8 @@ export function createModel({ url, name, key }: ModelSettings): Model {
         messages: messages.map(toWire),
         tools: tools?.map((tool) => ({ type: "function", function: tool })),
         ...(!canUseTools && { tool_choice: "none" }),
+        // Only if it's set, as some services refuse it.
+        ...(reasoning && { reasoning_effort: reasoning }),
       });
       // The errors below never include the original one, or what the service said, as
       // either can repeat the key (MODEL-03).

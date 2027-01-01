@@ -40,6 +40,18 @@ test("MODEL-02: an address that ends with a slash works too", async () => {
   expect(sent.url()).toBe("http://model.test/v1/chat/completions");
 });
 
+test("MODEL-04: how much to think is sent if it's set", async () => {
+  const sent = serviceSays(answer({ content: "Hi" }));
+
+  await createModel({ ...SETTINGS, reasoning: "none" }).chat(HELLO);
+
+  expect(sent.body()).toEqual({
+    model: "some/model",
+    messages: HELLO,
+    reasoning_effort: "none",
+  });
+});
+
 test("AGENT-02: tools are offered, and the calls it makes are read", async () => {
   const tool: Tool = { name: "look", description: "Looks.", parameters: { type: "object" } };
   const call = { id: "c1", type: "function", function: { name: "look", arguments: '{"at":3}' } };
