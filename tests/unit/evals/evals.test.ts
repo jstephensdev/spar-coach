@@ -84,7 +84,6 @@ test("a good answer gets full scores", async () => {
     "Moments kept": 1,
     "Key mistakes explained": 1,
     "Tool calls that worked": 1,
-    "Under 10 seconds": 1,
     "Judged true": 1,
     "Judged specific": 1,
     "Judged useful": 0,
@@ -117,7 +116,7 @@ test("any other error counts against the model", async () => {
   const { scores, problem } = await coach(new Error("Too long"));
 
   expect(problem).toBeUndefined();
-  expect(scores).toMatchObject({ "Passed in the end": 0, "Under 10 seconds": 0 });
+  expect(scores).toMatchObject({ "Passed in the end": 0 });
 });
 
 /** Finds nothing before the moves that aren't in `scores`. */
@@ -160,7 +159,6 @@ test("a model that runs out of time scores nothing, as that's its own doing", as
   expect(scores).toMatchObject({
     "Passed in the end": 0,
     "Moments kept": 0,
-    "Under 10 seconds": 0,
     "Judged true": null,
   });
 });
@@ -186,21 +184,6 @@ test("a call that Stockfish failed on isn't counted, and isn't a fact", async ()
 
   expect(scores).toMatchObject({ "Tool calls that worked": 1, "Passed in the end": 1 });
   expect(facts!.join()).not.toContain("Error:");
-});
-
-test("a response of 10 seconds or more is slow", async () => {
-  let now = 0;
-  vi.spyOn(performance, "now").mockImplementation(() => now);
-  const slow: Model = {
-    async chat() {
-      now += 10_000;
-      return DONE;
-    },
-  };
-
-  const { scores } = await runGame(GAME, stockfish, slow);
-
-  expect(scores["Under 10 seconds"]).toBe(0);
 });
 
 test("the judge gets all the coach was told and the explanation, for each moment", async () => {

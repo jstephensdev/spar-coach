@@ -7,9 +7,6 @@ import type { Response, Told } from "./recorder";
 /** From 0 to 1, or null where a score doesn't apply, so that it isn't counted. */
 export type Scores = Record<string, number | null>;
 
-/** A response that takes less than this counts as quick. */
-const QUICK_MS = 10_000;
-
 /** How a whole run went. `keyMoves` are the mistakes a good answer explains. */
 export function scoreCoaching(
   coaching: Coaching,
@@ -27,7 +24,6 @@ export function scoreCoaching(
     "Moments kept": moments.length ? moments.length / (moments.length + leftOut) : 0,
     "Key mistakes explained": share(keyMoves, (move) => explained.includes(move)),
     "Tool calls that worked": scoreCalls(results),
-    "Under 10 seconds": scoreSpeed(responses),
   };
 }
 
@@ -44,12 +40,8 @@ export function scoreTurn(
     "Secondary: made a fair call": expected.length > 1 ? isRight : null,
     "Negative: used no tool": expected.length ? null : Number(!!response.reply && !call),
     "Tool calls that worked": scoreCalls(toolResults),
-    "Under 10 seconds": scoreSpeed([response]),
   };
 }
-
-const scoreSpeed = (responses: readonly Response[]) =>
-  share(responses, ({ ms, reply }) => !!reply && ms < QUICK_MS);
 
 /** How many of these pass, from 0 to 1, or null if there are none. */
 export function share<Item>(items: readonly Item[], passes: (item: Item) => boolean) {
