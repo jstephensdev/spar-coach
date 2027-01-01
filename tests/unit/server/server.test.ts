@@ -326,20 +326,23 @@ test("SAVE-01: a review that can't be saved is still given, saying that it isn't
   expect(logged).toHaveBeenCalled();
 });
 
-/** The model's explanation of one mistake. `GAME`'s are A1, on move 7, and then A2, on move 3. */
-const moment = (move_number: number, result_id: string) => ({
-  move_number,
-  result_id,
-  better_move: "a3",
-  why_mistake: `Why ${move_number} was a mistake.`,
-  why_better: "Why it's better.",
-  how_to_improve: "What to do next time.",
+/** Saves the model's explanation of one mistake. */
+const save = (move_number: number) => ({
+  id: `move-${move_number}`,
+  name: "save_explanation",
+  arguments: JSON.stringify({
+    move_number,
+    why_mistake: `Why ${move_number} was a mistake.`,
+    why_better: "Why it's better.",
+    how_to_improve: "What to do next time.",
+  }),
 });
-const says = (...moments: object[]): Reply => ({
-  content: JSON.stringify({ moments }),
-  toolCalls: [],
-});
-const EXPLAINS: Model = { chat: async () => says(moment(7, "A1"), moment(3, "A2")) };
+const SAVES_BOTH: Reply = { content: "", toolCalls: [save(7), save(3)] };
+const FINISHES: Reply = { content: "I'm done.", toolCalls: [] };
+/** Explains both of `GAME`'s mistakes, and finishes once it's told that they're saved. */
+const EXPLAINS: Model = {
+  chat: async (messages) => (messages.at(-1)!.role === "tool" ? FINISHES : SAVES_BOTH),
+};
 const FAILS: Model = { chat: () => Promise.reject(new Error("It stopped")) };
 const twoMistakes = () => fakeStockfish({ 4: 300, 12: 500 }).stockfish;
 

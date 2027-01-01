@@ -1,278 +1,197 @@
-import { Chess, type Color } from "chess.js";
+import { Chess } from "chess.js";
 import { expect, test } from "vitest";
-import type { FinishedGame, Outcome } from "../../../src/core/backup";
-import { startEngine } from "../../../src/core/engineProcess";
-import { createResults } from "../../../src/core/results";
-import { createStockfish, type Line, type Stockfish } from "../../../src/core/stockfish";
+import type { FinishedGame } from "../../../src/core/backup";
+import type { Mistake } from "../../../src/core/mistakeFinder";
+import type { Line, Stockfish } from "../../../src/core/stockfish";
 import { createTools } from "../../../src/core/tools";
 
-const RESIGNED: Outcome = { kind: "win", winner: "b", reason: "resignation" };
-
-/** A made-up game. The player has 10 seconds less on the clock before each of their moves. */
-function gameOf(text: string, playerColor: Color = "w", outcome = RESIGNED): FinishedGame {
-  const chess = new Chess();
-  for (const move of text.split(" ")) chess.move(move);
-  return {
-    id: "00000000-0000-4000-8000-000000000001",
-    endedAt: 0,
-    playerColor,
-    outcome,
-    mode: "challenge",
-    playerRating: 1204.6,
-    botRating: 1310.2,
-    timeLeftAtEndMs: 0,
-    moves: chess.history({ verbose: true }).map(({ color, san, lan }, ply) => ({
+/** A made-up game. White gives away a queen on move 3. */
+const GAME: FinishedGame = {
+  id: "00000000-0000-4000-8000-000000000001",
+  endedAt: 0,
+  playerColor: "w",
+  outcome: { kind: "win", winner: "b", reason: "resignation" },
+  mode: "spar",
+  playerRating: 1200,
+  botRating: 1200,
+  timeLeftAtEndMs: 0,
+  moves: (() => {
+    const chess = new Chess();
+    for (const move of "e4 e5 Qh5 Nc6 Qxe5+ Nxe5 d4 Ng6".split(" ")) chess.move(move);
+    return chess.history({ verbose: true }).map(({ color, san, lan }) => ({
       color,
       san,
       uci: lan,
-      ...(color === playerColor && { timeLeftMs: 605_000 - Math.floor(ply / 2) * 10_000 }),
-    })),
-  };
-}
+      ...(color === "w" && { timeLeftMs: 585_000 }),
+    }));
+  })(),
+};
 
-const GAME = "e4 e5 Nf3 Nc6 Bc4";
+const mistake = (moveNumber: number, played: Line, best: Line): Mistake => ({
+  resultId: `A${moveNumber}`,
+  moveNumber,
+  played,
+  best,
+  timeLeftMs: 585_000,
+  position: "Your pieces (White): made up.",
+});
+const level = (move: string): Line => ({ score: { centipawns: 0 }, moves: [move] });
+const QUEEN = mistake(
+  3,
+  { score: { centipawns: -790 }, moves: ["Qxe5+", "Nxe5", "d4", "Nc6"] },
+  {
+    score: { centipawns: 35 },
+    moves: ["Nf3", "g6", "Qh4", "Be7", "Qg3", "Nf6", "Nc3", "O-O", "Be2", "d6"],
+  },
+);
+const MISTAKES = [
+  QUEEN,
+  mistake(1, level("e4"), level("d4")),
+  mistake(2, level("Qh5"), level("Nf3")),
+  mistake(4, level("d4"), level("Nf3")),
+];
 
-/** Stands in for Stockfish: gives these lines, and notes what it was asked. */
-function fakeStockfish(lines: Line[] = [{ score: { centipawns: 35 }, moves: ["d2d4"] }]) {
-  const asked: { moves: readonly string[]; depth: number; count: number; player: Color }[] = [];
+const EXPLANATION = {
+  why_mistake: "It gave away the queen.",
+  why_better: "It develops a knight.",
+  how_to_improve: "Check what can take the piece.",
+};
+
+function start(
+  scoreMove: Stockfish["scoreMove"] = async (_, move) => ({
+    score: { centipawns: -120 },
+    moves: [move, "g7g6"],
+  }),
+) {
+  const asked: [moves: readonly string[], move: string][] = [];
   const stockfish: Stockfish = {
-    async bestLines(moves, { depth, count, player }) {
-      asked.push({ moves, depth, count, player });
-      return lines;
+    bestLines: () => Promise.reject(new Error("Not used")),
+    scoreMove(moves, move, options) {
+      asked.push([moves, move]);
+      return scoreMove(moves, move, options);
     },
-    scoreMove: () => Promise.reject(new Error("Not used")),
     isRunning: () => true,
     quit() {},
   };
-  return { stockfish, asked };
-}
-
-function toolsFor(game: FinishedGame, stockfish = fakeStockfish().stockfish) {
-  const results = createResults();
-  const tools = createTools(game, stockfish, results);
+  const tools = createTools(GAME, stockfish, MISTAKES);
   const run = (name: string, args: unknown = {}) =>
     tools.run({
       id: "c1",
       name,
       arguments: typeof args === "string" ? args : JSON.stringify(args),
     });
-  return { tools, results, run, analyze: (args: unknown) => run("analyze_position", args) };
+  return { tools, run, asked };
 }
 
-test("AGENT-02: there are two tools, and any other is an error", async () => {
-  const { tools, run } = toolsFor(gameOf(GAME));
+test("AGENT-02: there are four tools, and any other is an error", async () => {
+  const { tools, run } = start();
+  const names = ["look_at_mistake", "look_at_better_move", "try_move", "save_explanation"];
 
-  expect(tools.list.map((tool) => tool.name)).toEqual(["get_game", "analyze_position"]);
+  expect(tools.list.map(({ name }) => name)).toEqual(names);
   expect(await run("read_file")).toEqual({
-    text: "Error: there's no tool called read_file. Use get_game or analyze_position.",
-    askedStockfish: false,
+    text: `Error: there's no tool called read_file. Use ${names.join(", ")}.`,
     failedBy: "model",
   });
 });
 
-test("AGENT-02: get_game gives the chosen game, with the player's times", async () => {
-  const { text, askedStockfish } = await toolsFor(gameOf(GAME)).run("get_game");
+test("FACT-04, FACT-05, FACT-06: look_at_mistake gives the position and what followed", async () => {
+  const { text } = await start().run("look_at_mistake", { move_number: 3 });
 
-  expect(text).toBe(
-    [
-      "You played White against the bot. You lost by resignation.",
-      "Difficulty: Challenge. Your rating: 1205. The bot's rating: 1310.",
-      "The moves, with your time left before each of yours:",
-      "1. e4 (10:05) e5",
-      "2. Nf3 (9:55) Nc6",
-      "3. Bc4 (9:45)",
-    ].join("\n"),
-  );
-  expect(askedStockfish).toBe(false);
-});
-
-test("AGENT-02: get_game as Black, with hours on the clock", async () => {
-  const game = gameOf(GAME, "b", { kind: "win", winner: "b", reason: "checkmate" });
-  game.moves[1]!.timeLeftMs = 3_605_900;
-
-  const { text } = await toolsFor(game).run("get_game");
-
-  expect(text).toContain("You played Black against the bot. You won by checkmate.");
-  expect(text).toContain("1. e4 e5 (1:00:05)\n2. Nf3 Nc6 (9:55)\n3. Bc4");
-});
-
-test.each<[string, Outcome]>([
-  ["You lost on time.", { kind: "win", winner: "b", reason: "timeout" }],
-  ["You drew by stalemate.", { kind: "draw", reason: "stalemate" }],
-  ["You drew by repetition.", { kind: "draw", reason: "threefold" }],
-  ["You drew by the fifty-move rule.", { kind: "draw", reason: "fifty-move" }],
-  ["You drew by insufficient material.", { kind: "draw", reason: "insufficient-material" }],
-])("AGENT-02: get_game says how the game ended: %s", async (expected, outcome) => {
-  expect((await toolsFor(gameOf(GAME, "w", outcome)).run("get_game")).text).toContain(expected);
-});
-
-test("FACT-01, FACT-03, FACT-05, FACT-06, AGENT-08: a move number gives the position the player faced", async () => {
-  const { stockfish, asked } = fakeStockfish([
-    { score: { centipawns: 35 }, moves: ["f1b5", "a7a6"] },
-    { score: { centipawns: -120 }, moves: ["d2d4"] },
-    { score: { centipawns: 0 }, moves: ["b1c3"] },
+  expect(text.split("\n")).toEqual([
+    "Move 3, with 9:45 left. You played Qxe5+ (-7.90), then Nxe5 d4 Nc6.",
+    "What happens: your queen takes the bot's pawn on e5. The bot's knight takes your queen on e5. In all, you lose a queen, and win a pawn.",
+    "The position before your move:",
+    "Your pieces (White): made up.",
   ]);
-  const { analyze, results } = toolsFor(gameOf(GAME), stockfish);
+});
 
-  const { text, askedStockfish } = await analyze({ move_number: 3 });
+test("FACT-01, FACT-06: look_at_better_move gives the better move and up to seven that follow", async () => {
+  const { text } = await start().run("look_at_better_move", { move_number: 3 });
 
-  expect(asked).toEqual([
-    { moves: ["e2e4", "e7e5", "g1f3", "b8c6"], depth: 16, count: 3, player: "w" },
-  ]);
-  expect(askedStockfish).toBe(true);
-  const lines = text.split("\n");
-  expect(lines[0]).toBe("Result A1. The position before your move 3. It's your turn.");
-  expect(lines[1]).toMatch(/^Your pieces \(White\): king e1;/);
-  expect(lines.slice(6)).toEqual([
-    "Stockfish's best moves here, with scores in pawns, where plus is good for you:",
-    "1. Bb5 (+0.35), then a6",
-    "What happens: nothing is captured.",
-    "2. d4 (-1.20)",
-    "What happens: nothing is captured.",
-    "3. Nc3 (0.00)",
+  expect(text.split("\n")).toEqual([
+    "Move 3. You didn't play this, but it was better: Nf3 (+0.35), then g6 Qh4 Be7 Qg3 Nf6 Nc3 O-O.",
     "What happens: nothing is captured.",
   ]);
-  expect(results.get("A1")).toEqual({
-    after: ["e4", "e5", "Nf3", "Nc6"],
-    lines: [
-      { score: { centipawns: 35 }, moves: ["Bb5", "a6"] },
-      { score: { centipawns: -120 }, moves: ["d4"] },
-      { score: { centipawns: 0 }, moves: ["Nc3"] },
-    ],
-  });
 });
 
-test("AGENT-08: as Black, a move number is Black's move", async () => {
-  const { stockfish, asked } = fakeStockfish([{ score: { centipawns: 1 }, moves: ["b8c6"] }]);
+test("AGENT-02, FACT-06: try_move gives Stockfish's score for one other move", async () => {
+  const { run, asked } = start();
 
-  const { text } = await toolsFor(gameOf(GAME, "b"), stockfish).analyze({ move_number: 2 });
+  const { text } = await run("try_move", { move_number: 3, move: "Nf3" });
 
-  expect(asked[0]).toMatchObject({ moves: ["e2e4", "e7e5", "g1f3"], player: "b" });
-  expect(text).toContain("before your move 2. It's your turn.");
-});
-
-test("AGENT-08: moves can be tried from there, one or several", async () => {
-  const { stockfish, asked } = fakeStockfish([{ score: { centipawns: 1 }, moves: ["g8f6"] }]);
-  const { analyze, results } = toolsFor(gameOf(GAME), stockfish);
-
-  const one = await analyze({ move_number: 2, moves: ["Bc4"] });
-  // The same move can be written more fully, and is given back in the usual way.
-  await analyze({ move_number: 2, moves: ["f1c4", "Bc5", "0-0"] });
-
-  expect(one.text).toContain(
-    "Result A1. The position before your move 2, then Bc4. It's the bot's",
-  );
-  expect(asked[0]!.moves).toEqual(["e2e4", "e7e5", "f1c4"]);
-  expect(results.get("A1")!.after).toEqual(["e4", "e5", "Bc4"]);
-  expect(asked).toHaveLength(1);
-});
-
-test("FACT-02: a forced mate says who mates and in how many moves", async () => {
-  const { stockfish } = fakeStockfish([
-    { score: { mateIn: 3, winner: "w" }, moves: ["d2d4"] },
-    { score: { mateIn: 1, winner: "b" }, moves: ["d2d3"] },
+  expect(asked).toEqual([[["e2e4", "e7e5", "d1h5", "b8c6"], "g1f3"]]);
+  expect(text.split("\n")).toEqual([
+    "Move 3. You didn't play this, but if you had: Nf3 (-1.20), then g6.",
+    "What happens: nothing is captured.",
   ]);
-
-  const { text } = await toolsFor(gameOf(GAME), stockfish).analyze({ move_number: 2 });
-
-  expect(text).toContain("1. d4 (you mate in 3)");
-  expect(text).toContain("2. d3 (the bot mates in 1)");
 });
 
-test("FACT-01: a long line is shortened for the model, but saved whole", async () => {
-  const moves = "f1b5 a7a6 b5a4 g8f6 e1g1 f8e7 f1e1 b7b5 a4b3 d7d6".split(" ");
-  const { stockfish } = fakeStockfish([{ score: { centipawns: 35 }, moves }]);
-  const { analyze, results } = toolsFor(gameOf(GAME), stockfish);
-
-  const { text } = await analyze({ move_number: 3 });
-
-  expect(text).toMatch(/1\. Bb5 \(\+0\.35\), then a6 Ba4 Nf6 O-O Be7 Re1 b5\n/);
-  expect(results.get("A1")!.lines[0]!.moves).toHaveLength(10);
-});
-
-test("AGENT-07, FACT-05: moves that end the game say how, without asking Stockfish", async () => {
-  const { stockfish, asked } = fakeStockfish();
-  const game = gameOf("e4 e5 Bc4 Nc6 Qh5 Nf6 d3");
-
-  const { text, askedStockfish } = await toolsFor(game, stockfish).analyze({
-    move_number: 4,
-    moves: ["Qxf7#"],
-  });
-
-  expect(text).toMatch(
-    /^The position before your move 4, then Qxf7#\. The game is over here\. You won by checkmate\./,
-  );
-  expect(text).toContain("Your pieces (White): king e1; queen f7;");
-  expect(askedStockfish).toBe(false);
-  expect(asked).toEqual([]);
-});
-
-test.each<[string, unknown, string]>([
-  ["arguments that aren't JSON", "{move", "the arguments aren't valid JSON"],
-  ["arguments that aren't an object", "null", "move_number must be a whole number from 1 to 3"],
-  ["no move number", {}, "move_number must be a whole number from 1 to 3"],
-  ["a move number in words", { move_number: "2" }, "a whole number from 1 to 3"],
-  ["part of a move number", { move_number: 1.5 }, "a whole number from 1 to 3"],
-  ["a move number before the game", { move_number: 0 }, "a whole number from 1 to 3"],
-  ["a move number after the game", { move_number: 4 }, "a whole number from 1 to 3"],
-  ["moves that aren't a list", { move_number: 1, moves: "e4" }, 'a list, such as ["Bg5", "h6"]'],
-  ["a move that isn't text", { move_number: 1, moves: [4] }, 'a list, such as ["Bg5", "h6"]'],
+test.each<[string, string, unknown, string]>([
+  ["arguments that aren't JSON", "look_at_mistake", "{move", "the arguments aren't valid JSON"],
   [
-    "an illegal move",
-    { move_number: 1, moves: ["Ke2"] },
-    "Ke2 isn't a legal move before your move 1",
+    "no arguments",
+    "look_at_mistake",
+    "null",
+    "move_number must be one of the mistakes: 1, 2, 3, 4",
   ],
-  [
-    "an illegal move after a legal one",
-    { move_number: 1, moves: ["d4", "e4"] },
-    "e4 isn't a legal move before your move 1, then d4",
-  ],
+  ["a move that isn't a mistake", "look_at_better_move", { move_number: 9 }, "one of the mistakes"],
+  ["no move to try", "try_move", { move_number: 3 }, "move must be one move, such as"],
+  ["an illegal move", "try_move", { move_number: 3, move: "Ke3" }, "Ke3 isn't a legal move"],
   // chess.js reads this as passing, which Stockfish can't do.
-  ["a pass", { move_number: 1, moves: ["--"] }, "-- isn't a legal move"],
-  ["a pass with a mark", { move_number: 1, moves: ["--+"] }, "--+ isn't a legal move"],
-  ["a pass with a comment", { move_number: 1, moves: ["--?!"] }, "--?! isn't a legal move"],
-])("AGENT-03, AGENT-07: %s is an error, and Stockfish isn't asked", async (_, args, message) => {
-  const { stockfish, asked } = fakeStockfish();
-  const { analyze, results } = toolsFor(gameOf(GAME), stockfish);
+  ["a pass", "try_move", { move_number: 3, move: "--" }, "-- isn't a legal move"],
+  [
+    "an empty part",
+    "save_explanation",
+    { ...EXPLANATION, move_number: 3, why_better: " " },
+    "why_better must be text, and can't be empty",
+  ],
+])("AGENT-03: %s is an error", async (_, name, args, problem) => {
+  const { run, asked } = start();
 
-  const { text, askedStockfish } = await analyze(args);
+  const { text, failedBy } = await run(name, args);
 
   expect(text).toMatch(/^Error: /);
-  expect(text).toContain(message);
-  expect(askedStockfish).toBe(false);
+  expect(text).toContain(problem);
+  expect(failedBy).toBe("model");
   expect(asked).toEqual([]);
-  expect(results.get("A1")).toBeUndefined();
 });
 
-test("AGENT-08: the last position can be asked about, if it was the player's turn", async () => {
-  const { analyze } = toolsFor(gameOf("e4 e5 Nf3 Nc6"));
+test("AGENT-03, AGENT-04: a Stockfish failure is an error, and a fifth search is refused", async () => {
+  const { run, asked } = start(() => Promise.reject(new Error("Stockfish failed")));
+  const tryMove = () => run("try_move", { move_number: 3, move: "Nf3" });
 
-  expect((await analyze({ move_number: 3 })).text).toContain("before your move 3");
-});
-
-test("AGENT-03, AGENT-07: an engine failure is an error, and counts as asking Stockfish", async () => {
-  const { stockfish } = fakeStockfish();
-  stockfish.bestLines = () => Promise.reject(new Error("Stockfish failed"));
-  const { analyze, results } = toolsFor(gameOf(GAME), stockfish);
-
-  expect(await analyze({ move_number: 1 })).toEqual({
-    text: "Error: Stockfish couldn't analyze that position. Try again, or use what you have.",
-    askedStockfish: true,
-    failedBy: "stockfish",
-  });
-  expect(results.get("A1")).toBeUndefined();
-});
-
-test("AGENT-08, FACT-01: the real Stockfish finds the mate in one", async () => {
-  const stockfish = createStockfish(startEngine());
-  try {
-    const { analyze } = toolsFor(gameOf("e4 e5 Bc4 Nc6 Qh5 a6 d3"), stockfish);
-
-    const { text } = await analyze({ move_number: 3, moves: ["Qh5", "a6"] });
-
-    expect(text).toContain("1. Qxf7# (you mate in 1)");
-    expect(text).toMatch(/\n3\. /);
-  } finally {
-    stockfish.quit();
+  for (let search = 1; search <= 4; search++) {
+    expect(await tryMove()).toMatchObject({ failedBy: "stockfish" });
   }
-}, 20_000);
+
+  expect((await tryMove()).text).toContain("you've tried all 4 moves you can");
+  expect(asked).toHaveLength(4);
+});
+
+test("CHECK-03, CHECK-05, CHECK-08: explanations can be fixed, and are kept once each, three at most", async () => {
+  const { tools, run } = start();
+  const save = (move_number: number, changes: object = {}) =>
+    run("save_explanation", { ...EXPLANATION, move_number, ...changes });
+
+  await save(3, { why_mistake: "" });
+  expect(tools.saved()).toEqual({ moments: [], leftOut: 1 });
+
+  expect((await save(3, { better_move: "Qh4", score: "+9" })).text).toMatch(/^Saved/);
+  expect((await save(3)).text).toContain("you've already explained move 3");
+  await save(1);
+  await save(2);
+  expect((await save(4)).text).toContain("you've explained 3 mistakes, which is the most you can");
+
+  const { moments, leftOut } = tools.saved();
+  expect(leftOut).toBe(0);
+  expect(moments.map(({ moveNumber }) => moveNumber)).toEqual([1, 2, 3]);
+  expect(moments[2]).toEqual({
+    moveNumber: 3,
+    played: QUEEN.played,
+    better: QUEEN.best,
+    timeLeftMs: 585_000,
+    whyMistake: EXPLANATION.why_mistake,
+    whyBetter: EXPLANATION.why_better,
+    howToImprove: EXPLANATION.how_to_improve,
+  });
+});

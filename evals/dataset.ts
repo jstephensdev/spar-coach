@@ -12,19 +12,22 @@ export type GameCase = {
   keyMoves: number[];
 };
 
-/** One turn, and what the model should do with it. */
+/** One turn, at some point in a run, and what the model should do next. */
 export type TurnCase = {
   id: string;
   about: string;
   /** The ID of the game it's about. */
   game: string;
-  /** Added after the coach's own first message, which never asks for a tool. */
-  ask?: string;
-  canUseTools?: boolean;
-  expected: "answer" | ExpectedCall;
+  /** The tools it has already used in the run, in order. */
+  before: { tool: string; input: object }[];
+  /**
+   * The calls that would be right. A golden case has one, a secondary case has several that are
+   * all fair, and a negative case has none, as it should finish.
+   */
+  expected: ExpectedCall[];
 };
 
-export type ExpectedCall = { tool: string; moveNumber?: number; moves?: string[] };
+export type ExpectedCall = { tool: string; moveNumber: number };
 
 type Written = {
   id: string;

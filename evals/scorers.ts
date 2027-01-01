@@ -1,6 +1,5 @@
-import { Chess } from "chess.js";
 import type { Coaching } from "../src/core/agent";
-import type { FinishedGame } from "../src/core/backup";
+import { FEWEST } from "../src/core/answer";
 import type { ToolCall } from "../src/core/model";
 import type { ExpectedCall, TurnCase } from "./dataset";
 import type { Response, Told } from "./recorder";
@@ -19,42 +18,31 @@ export function scoreCoaching(
 ): Scores {
   const moments = coaching.kind === "explained" ? coaching.moments : [];
   const leftOut = coaching.kind === "explained" ? coaching.leftOut : 0;
-  const passed = coaching.kind === "explained" && !leftOut && !coaching.problems.length;
+  const mistakeCount = coaching.kind === "no-mistakes" ? 0 : coaching.mistakes.length;
+  const hasEnough = moments.length > 0 && moments.length >= Math.min(FEWEST, mistakeCount);
   const explained = moments.map(({ moveNumber }) => moveNumber);
   const results = responses.flatMap(({ toolResults }) => toolResults);
   return {
-    "Passed the first time": Number(passed && !responses.some(({ isFix }) => isFix)),
-    "Passed in the end": Number(passed),
+    "Passed in the end": Number(hasEnough && !leftOut),
     "Moments kept": moments.length ? moments.length / (moments.length + leftOut) : 0,
     "Key mistakes explained": share(keyMoves, (move) => explained.includes(move)),
     "Tool calls that worked": scoreCalls(results),
-    // Only right after it used one. It can't use them for a fix or the second question either, but
-    // then it has nothing to stop.
-    "Stopped using tools when told": share(
-      responses.filter(
-        ({ canUseTools, toolResults, reply }) => !canUseTools && toolResults.length && reply,
-      ),
-      ({ reply }) => !reply!.toolCalls.length,
-    ),
     "Under 10 seconds": scoreSpeed(responses),
   };
 }
 
-/** How one turn went. `toolResults` are for the calls it made, and `passed` is for its answer. */
+/** How one turn went. Only its first call is checked, and `toolResults` are for all of them. */
 export function scoreTurn(
   { expected }: TurnCase,
-  game: FinishedGame,
   response: Response,
-  { toolResults, passed }: { toolResults: Told[]; passed: boolean },
+  toolResults: readonly Told[],
 ): Scores {
-  const calls = response.reply?.toolCalls ?? [];
-  const shouldAnswer = expected === "answer";
+  const [call] = response.reply?.toolCalls ?? [];
+  const isRight = Number(!!call && expected.some((one) => matches(call, one)));
   return {
-    "Answered without tools": shouldAnswer ? Number(!!response.reply && !calls.length) : null,
-    "Answer passed the checks": shouldAnswer ? Number(passed) : null,
-    "Asked for the right thing": shouldAnswer
-      ? null
-      : Number(calls.some((call) => matches(call, expected, game))),
+    "Golden: made the right call": expected.length === 1 ? isRight : null,
+    "Secondary: made a fair call": expected.length > 1 ? isRight : null,
+    "Negative: used no tool": expected.length ? null : Number(!!response.reply && !call),
     "Tool calls that worked": scoreCalls(toolResults),
     "Under 10 seconds": scoreSpeed([response]),
   };
@@ -75,37 +63,12 @@ const scoreCalls = (results: readonly Told[]) =>
     ({ failedBy }) => !failedBy,
   );
 
-function matches(
-  { name, arguments: args }: ToolCall,
-  expected: ExpectedCall,
-  game: FinishedGame,
-): boolean {
+function matches({ name, arguments: args }: ToolCall, expected: ExpectedCall): boolean {
   if (name !== expected.tool) return false;
-  if (expected.moveNumber === undefined) return true;
-  let input: { move_number?: unknown; moves?: unknown } | null;
   try {
-    input = JSON.parse(args);
+    const input = JSON.parse(args) as { move_number?: unknown } | null;
+    return input?.move_number === expected.moveNumber;
   } catch {
     return false;
   }
-  if (input?.move_number !== expected.moveNumber) return false;
-  const reached = positionAfter(game, expected.moveNumber, input.moves ?? []);
-  return !!reached && reached === positionAfter(game, expected.moveNumber, expected.moves ?? []);
-}
-
-/**
- * The position these moves lead to from before the player's move with this number, or nothing if
- * they can't be played. Positions are compared, as a move can be written in several ways.
- */
-function positionAfter(game: FinishedGame, moveNumber: number, moves: unknown): string | undefined {
-  if (!Array.isArray(moves) || !moves.every((move) => typeof move === "string")) return undefined;
-  const before = (moveNumber - 1) * 2 + (game.playerColor === "w" ? 0 : 1);
-  const chess = new Chess();
-  try {
-    for (const { san } of game.moves.slice(0, before)) chess.move(san);
-    for (const move of moves) chess.move(move);
-  } catch {
-    return undefined;
-  }
-  return chess.fen();
 }

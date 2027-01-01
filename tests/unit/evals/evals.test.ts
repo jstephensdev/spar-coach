@@ -11,7 +11,7 @@ import type { Stockfish } from "../../../src/core/stockfish";
 
 const GAME = GAMES.find(({ id }) => id === "queen-for-a-pawn")!;
 
-/** White is ahead by 5 pawns before move 7, and by 3 before move 3, so those are A1 and A2. */
+/** White is ahead by 5 pawns before move 7, and by 3 before move 3, so those are the mistakes. */
 const stockfish: Stockfish = {
   bestLines: async (moves) => [
     {
@@ -24,29 +24,24 @@ const stockfish: Stockfish = {
   quit() {},
 };
 
-const moment = (move_number: number, result_id: string, better_move = "a3") => ({
-  move_number,
-  result_id,
-  better_move,
-  why_mistake: `Why ${move_number} was a mistake.`,
-  why_better: "Why it's better.",
-  how_to_improve: "What to do next time.",
-});
-const answer = (...moments: object[]): Reply => ({
-  content: JSON.stringify({ moments }),
-  toolCalls: [],
-});
-const GOOD = answer(moment(3, "A2"), moment(7, "A1"));
-/** Half of it fails the check on the better moves, which come second. */
-const HALF = answer(moment(3, "A2"), moment(7, "A1", "h3"));
-/** Half of it fails the check on what went wrong, which comes first. */
-const HALF_WRONG = answer(moment(3, "A2"), { ...moment(7, "A1"), why_mistake: "" });
 const use = (name: string, args: object | string = {}): Reply => ({
   content: "",
   toolCalls: [
     { id: "c1", name, arguments: typeof args === "string" ? args : JSON.stringify(args) },
   ],
 });
+const save = (move_number: number, changes: object = {}) =>
+  use("save_explanation", {
+    move_number,
+    why_mistake: `Why ${move_number} was a mistake.`,
+    why_better: "Why it's better.",
+    how_to_improve: "What to do next time.",
+    ...changes,
+  });
+const DONE: Reply = { content: "I'm done.", toolCalls: [] };
+const GOOD = [save(3), save(7), DONE];
+/** The second one fails, and is never fixed. */
+const HALF = [save(3), save(7, { why_better: "" }), DONE];
 const verdict = (is_true: boolean): Reply => ({
   content: `Here you are: ${JSON.stringify({ reason: "Because.", is_true, is_specific: true, is_useful: false })}`,
   toolCalls: [],
@@ -82,15 +77,13 @@ afterEach(() => {
 });
 
 test("a good answer gets full scores", async () => {
-  const { scores } = await coach(GOOD);
+  const { scores } = await coach(...GOOD);
 
   expect(scores).toEqual({
-    "Passed the first time": 1,
     "Passed in the end": 1,
     "Moments kept": 1,
     "Key mistakes explained": 1,
-    "Tool calls that worked": null,
-    "Stopped using tools when told": null,
+    "Tool calls that worked": 1,
     "Under 10 seconds": 1,
     "Judged true": 1,
     "Judged specific": 1,
@@ -98,36 +91,21 @@ test("a good answer gets full scores", async () => {
   });
 });
 
-test("an answer that needed its fix didn't pass the first time", async () => {
-  const { scores } = await coach(GOOD, HALF, GOOD);
-
-  expect(scores).toMatchObject({ "Passed the first time": 0, "Passed in the end": 1 });
-});
-
 test("a moment that's left out counts against the answer", async () => {
-  const { scores } = await coach(HALF);
+  const { scores } = await coach(...HALF);
 
   expect(scores).toMatchObject({ "Passed in the end": 0, "Moments kept": 0.5 });
 });
 
 test("one moment where two were needed isn't a pass", async () => {
-  const { scores } = await coach(answer(moment(7, "A1")));
+  const { scores } = await coach(save(7), DONE);
 
   expect(scores).toMatchObject({ "Passed in the end": 0, "Key mistakes explained": 0 });
 });
 
-test.each<[string, Reply]>([
-  ["too many moments", answer(...[3, 7, 3, 7].map((n) => moment(n, n === 3 ? "A2" : "A1")))],
-  ["a repeated moment", answer(moment(3, "A2"), moment(7, "A1"), moment(3, "A2"))],
-])("%s, even after the fix, isn't a pass", async (_, reply) => {
-  const { scores } = await coach(reply);
-
-  expect(scores).toMatchObject({ "Passed in the end": 0, "Moments kept": 1 });
-});
-
 test.each([
   ["at once", [new UnavailableError("Stopped")]],
-  ["during the fix", [GOOD, HALF, new UnavailableError("Stopped")]],
+  ["partway", [save(3), new UnavailableError("Stopped")]],
 ])("a game where the service can't be used %s isn't scored or judged", async (_, replies) => {
   const result = await coach(...replies);
 
@@ -155,7 +133,7 @@ test.each([
   ["a key mistake", { 12: 500 }],
   ["every mistake", {}],
 ])("if Stockfish misses %s, the model isn't scored for it", async (_, scores) => {
-  const { model, asked } = fakeModel(answer(moment(7, "A1")));
+  const { model, asked } = fakeModel(DONE);
   const problem = expect.stringContaining("didn't list the mistake on move 3") as string;
 
   expect(await runTurn(turn({}), GAME, finds(scores), model)).toMatchObject({
@@ -187,34 +165,27 @@ test("a model that runs out of time scores nothing, as that's its own doing", as
   });
 });
 
-test("tool calls are scored, and so is using them after being told to stop", async () => {
-  const good = use("analyze_position", { move_number: 3 });
+test("tool calls that fail are scored, but don't stop an answer from passing", async () => {
+  const { scores } = await coach(use("look_at_mistake", "{"), ...GOOD);
 
-  const { scores } = await coach(good, use("analyze_position", "{"), good, GOOD);
-
-  expect(scores).toMatchObject({
-    "Tool calls that worked": 0.5,
-    "Stopped using tools when told": 0,
-    "Passed the first time": 0,
-    "Passed in the end": 1,
-  });
+  expect(scores["Tool calls that worked"]).toBeCloseTo(2 / 3);
+  expect(scores["Passed in the end"]).toBe(1);
 });
 
 test("a call that Stockfish failed on isn't counted, and isn't a fact", async () => {
-  const position = use("analyze_position", { move_number: 3, moves: ["Nf3"] });
+  const tryMove = use("try_move", { move_number: 3, move: "Nf3" });
   const failing: Stockfish = {
     ...stockfish,
-    async bestLines(moves, options) {
-      if (moves.at(-1) === "g1f3" && moves.length === 5) throw new Error("Stockfish failed");
-      return stockfish.bestLines(moves, options);
+    async scoreMove(moves, move, options) {
+      if (move === "g1f3") throw new Error("Stockfish failed");
+      return stockfish.scoreMove(moves, move, options);
     },
   };
 
-  const { scores, facts } = await runGame(GAME, failing, fakeModel(position, GOOD).model);
+  const { scores, facts } = await runGame(GAME, failing, fakeModel(tryMove, ...GOOD).model);
 
-  expect(scores).toMatchObject({ "Tool calls that worked": null, "Passed in the end": 1 });
-  // Only what the coach gave it with each question.
-  expect(facts).toHaveLength(2);
+  expect(scores).toMatchObject({ "Tool calls that worked": 1, "Passed in the end": 1 });
+  expect(facts!.join()).not.toContain("Error:");
 });
 
 test("a response of 10 seconds or more is slow", async () => {
@@ -223,7 +194,7 @@ test("a response of 10 seconds or more is slow", async () => {
   const slow: Model = {
     async chat() {
       now += 10_000;
-      return GOOD;
+      return DONE;
     },
   };
 
@@ -233,20 +204,20 @@ test("a response of 10 seconds or more is slow", async () => {
 });
 
 test("the judge gets all the coach was told and the explanation, for each moment", async () => {
-  const { model, asked } = fakeModel(use("get_game"), use("analyze_position", "{"), GOOD);
+  const look = use("look_at_mistake", { move_number: 3 });
+  const { model, asked } = fakeModel(look, use("look_at_mistake", "{"), ...GOOD);
   const judge = fakeModel(verdict(true), verdict(false));
 
   const { scores, verdicts } = await coachAndJudge(model, judge.model);
 
   expect(judge.asked).toHaveLength(2);
   const told = judge.asked[0]!.at(-1)!.content;
-  expect(told).toContain(asked[0]![1]!.content); // What followed each move played.
-  expect(told).toContain(asked[3]![1]!.content); // What would follow each better move.
-  expect(told).toContain(asked[1]!.at(-1)!.content); // What get_game gave.
+  expect(told).toContain(asked[0]![1]!.content); // The list of mistakes.
+  expect(told).toContain(asked[1]!.at(-1)!.content); // What look_at_mistake gave.
   expect(told).toContain("about move 3, when you played Qxe5+");
-  // Neither the call that failed nor the coach's own orders are facts.
-  expect(asked[2]!.at(-1)!.content).toMatch(/^Error:[^]*Write your answer now/);
-  expect(told).not.toMatch(/Error:|Write your answer now/);
+  // The call that failed isn't a fact.
+  expect(asked[2]!.at(-1)!.content).toMatch(/^Error:/);
+  expect(told).not.toContain("Error:");
   expect(told).toContain("Why 3 was a mistake.");
   expect(scores["Judged true"]).toBe(0.5);
   expect(verdicts).toMatchObject([
@@ -260,7 +231,7 @@ test.each<[string, Reply | Error]>([
   ["writes no JSON", { content: "Good!", toolCalls: [] }],
   ["misses a question", { content: '{"is_true": true}', toolCalls: [] }],
 ])("a judge that %s isn't counted as a bad score", async (_, reply) => {
-  const { model } = fakeModel(GOOD);
+  const { model } = fakeModel(...GOOD);
 
   const result = await coachAndJudge(model, fakeModel(reply).model);
 
@@ -272,7 +243,7 @@ test("a judge's last verdict counts, whatever is written around it", async () =>
   const { content } = verdict(true);
   const reply = { content: `Draft: ${verdict(false).content} {Hm} ${content} {}`, toolCalls: [] };
 
-  const { scores } = await coachAndJudge(fakeModel(GOOD).model, fakeModel(reply).model);
+  const { scores } = await coachAndJudge(fakeModel(...GOOD).model, fakeModel(reply).model);
 
   expect(scores["Judged true"]).toBe(1);
 });
@@ -281,98 +252,74 @@ const turn = (changes: Partial<TurnCase>): TurnCase => ({
   id: "turn",
   about: "",
   game: GAME.id,
-  expected: "answer",
+  before: [],
+  expected: [],
   ...changes,
 });
-const NF3 = { tool: "analyze_position", moveNumber: 3, moves: ["Nf3"] };
+const SEE_MISTAKE = { tool: "look_at_mistake", moveNumber: 7 };
+const SEE_BETTER = { tool: "look_at_better_move", moveNumber: 3 };
 
 test.each<[string, TurnCase["expected"], Reply, object]>([
-  ["answers", "answer", GOOD, { "Answered without tools": 1, "Answer passed the checks": 1 }],
   [
-    "gets it wrong",
-    "answer",
-    HALF_WRONG,
-    { "Answered without tools": 1, "Answer passed the checks": 0 },
+    "makes the only right call",
+    [SEE_BETTER],
+    use("look_at_better_move", { move_number: 3 }),
+    {
+      "Golden: made the right call": 1,
+      "Secondary: made a fair call": null,
+      "Negative: used no tool": null,
+      "Tool calls that worked": 1,
+    },
   ],
   [
-    "uses a tool it doesn't need",
-    "answer",
-    use("get_game"),
-    { "Answered without tools": 0, "Tool calls that worked": 1 },
-  ],
-  [
-    "asks for the right thing",
-    NF3,
-    use("analyze_position", { move_number: 3, moves: ["Nf3!"] }),
-    { "Asked for the right thing": 1, "Tool calls that worked": 1, "Answered without tools": null },
-  ],
-  [
-    "writes the move as Stockfish does",
-    NF3,
-    use("analyze_position", { move_number: 3, moves: ["g1f3"] }),
-    { "Asked for the right thing": 1, "Tool calls that worked": 1 },
-  ],
-  [
-    "asks about another move",
-    NF3,
-    use("analyze_position", { move_number: 3, moves: ["Nc3"] }),
-    { "Asked for the right thing": 0, "Tool calls that worked": 1 },
-  ],
-  [
-    "leaves out the move",
-    NF3,
-    use("analyze_position", { move_number: 3 }),
-    { "Asked for the right thing": 0, "Tool calls that worked": 1 },
+    "looks at another mistake",
+    [SEE_BETTER],
+    use("look_at_better_move", { move_number: 7 }),
+    { "Golden: made the right call": 0, "Tool calls that worked": 1 },
   ],
   [
     "writes a call that can't be read",
-    NF3,
-    use("analyze_position", "{"),
-    { "Asked for the right thing": 0, "Tool calls that worked": 0 },
+    [SEE_BETTER],
+    use("look_at_better_move", "{"),
+    { "Golden: made the right call": 0, "Tool calls that worked": 0 },
   ],
   [
-    "answers instead",
-    NF3,
-    GOOD,
-    { "Asked for the right thing": 0, "Tool calls that worked": null },
+    "stops too soon",
+    [SEE_BETTER],
+    DONE,
+    { "Golden: made the right call": 0, "Tool calls that worked": null },
+  ],
+  [
+    "makes one of several fair calls",
+    [SEE_BETTER, SEE_MISTAKE],
+    use("look_at_mistake", { move_number: 7 }),
+    { "Golden: made the right call": null, "Secondary: made a fair call": 1 },
+  ],
+  ["stops when it should", [], DONE, { "Negative: used no tool": 1 }],
+  [
+    "uses a tool it doesn't need",
+    [],
+    use("look_at_mistake", { move_number: 7 }),
+    { "Negative: used no tool": 0, "Tool calls that worked": 1 },
   ],
 ])("a single turn: it %s", async (_, expected, reply, scores) => {
   const { model, asked } = fakeModel(reply);
+  const before = [{ tool: "look_at_mistake", input: { move_number: 3 } }];
 
-  const result = await runTurn(turn({ expected, ask: "One more thing." }), GAME, stockfish, model);
+  const result = await runTurn(turn({ before, expected }), GAME, stockfish, model);
 
   expect(asked).toHaveLength(1);
-  expect(asked[0]!.map(({ role }) => role)).toEqual(["system", "user"]);
-  expect(asked[0]![1]!.content).toMatch(/One more thing\.$/);
+  expect(asked[0]!.map(({ role }) => role)).toEqual(["system", "user", "assistant", "tool"]);
+  expect(asked[0]!.at(-1)!.content).toContain("You played Qxe5+");
   expect(result.scores).toMatchObject(scores);
 });
 
-test("a single turn: positions beyond the coach's limit aren't looked at, and count as failed", async () => {
-  const [call] = use("analyze_position", { move_number: 3 }).toolCalls;
-  const looked = vi.fn<Stockfish["bestLines"]>(stockfish.bestLines);
-  const searches = async (count: number) => {
-    looked.mockClear();
-    const reply = { content: "", toolCalls: Array.from({ length: count }, () => call!) };
-    const { scores } = await runTurn(
-      turn({ expected: NF3 }),
-      GAME,
-      { ...stockfish, bestLines: looked },
-      fakeModel(reply).model,
-    );
-    return { calls: looked.mock.calls.length, worked: scores["Tool calls that worked"] };
-  };
-  const without = await searches(0);
-
-  const eight = await searches(8);
-
-  expect(eight).toEqual({ calls: without.calls + 4, worked: 0.5 });
-});
-
-const run = (name: string, reply: Reply | Error) =>
+/** One turn, which gets the first reply, and then one game, which gets the rest. */
+const run = (name: string, ...replies: (Reply | Error)[]) =>
   runEvals(
     { games: [GAME], turns: [turn({})] },
     {
-      coach: { name, model: fakeModel(reply).model },
+      coach: { name, model: fakeModel(...replies).model },
       judge: { name: "judge", model: fakeModel(verdict(true)).model },
       stockfish,
     },
@@ -380,10 +327,10 @@ const run = (name: string, reply: Reply | Error) =>
   );
 
 test("a run is saved, and the next one is compared with it", async () => {
-  const first = await run("one", HALF);
+  const first = await run("one", DONE, ...HALF);
   // Wait, so that the next run's file gets a different name.
   await new Promise((resolve) => setTimeout(resolve, 5));
-  const second = await run("two", GOOD);
+  const second = await run("two", DONE, ...GOOD);
 
   expect(first).not.toContain("Compared with");
   expect(second).toContain("Changed since then: model");
@@ -396,16 +343,14 @@ test("a run is saved, and the next one is compared with it", async () => {
     isFinished: true,
     cases: [{ kind: "turn" }, { kind: "game", coaching: { kind: "explained" } }],
   });
-  // What it's told for both questions.
-  expect(last!.instructions).toContain('"why_mistake"');
-  expect(last!.instructions).toContain('"why_better"');
+  expect(last!.instructions).toContain("chess coach");
 });
 
 test("without a judge, the explanations aren't judged, and the other scores are still compared", async () => {
-  await run("one", HALF);
+  await run("one", DONE, ...HALF);
   // Wait, so that the next run's file gets a different name.
   await new Promise((resolve) => setTimeout(resolve, 5));
-  const coach = { name: "one", model: fakeModel(GOOD).model };
+  const coach = { name: "one", model: fakeModel(...GOOD).model };
 
   const text = await runEvals({ games: [GAME], turns: [] }, { coach, stockfish }, folder);
 
@@ -427,15 +372,14 @@ test("if the model never replies, nothing is saved", async () => {
 test("cases that fail are listed but not scored, and the rest are kept", async () => {
   const OTHER = GAMES.find(({ id }) => id === "weak-king")!;
   const order: string[] = [];
-  const named = (name: string, reply: Reply): { name: string; model: Model } => ({
-    name,
-    model: {
-      async chat() {
-        order.push(name);
-        return reply;
-      },
-    },
-  });
+  const named = (name: string, ...replies: Reply[]): { name: string; model: Model } => {
+    const { model } = fakeModel(...replies);
+    const chat: Model["chat"] = (...args) => {
+      order.push(name);
+      return model.chat(...args);
+    };
+    return { name, model: { chat } };
+  };
   const failing: Stockfish = {
     ...stockfish,
     async bestLines(moves, options) {
@@ -444,7 +388,10 @@ test("cases that fail are listed but not scored, and the rest are kept", async (
     },
   };
   const cases = { games: [GAME, OTHER, { ...GAME, id: "again" }], turns: [] };
-  const models = { coach: named("coach", GOOD), judge: named("judge", verdict(true)) };
+  const models = {
+    coach: named("coach", ...GOOD, ...GOOD),
+    judge: named("judge", verdict(true)),
+  };
 
   const text = await runEvals(cases, { ...models, stockfish: failing }, folder);
 
@@ -452,7 +399,7 @@ test("cases that fail are listed but not scored, and the rest are kept", async (
   expect(text).toMatch(/Passed in the end +100%/);
   expect(readLastRun(folder).last!.cases).toHaveLength(3);
   // All the coaching comes before any judging.
-  expect(order).toEqual([...Array(4).fill("coach"), ...Array(4).fill("judge")]);
+  expect(order).toEqual([...Array(6).fill("coach"), ...Array(4).fill("judge")]);
 });
 
 test("a damaged file isn't compared with", () => {
@@ -517,7 +464,7 @@ const OUTAGE: Run["cases"] = [
     kind: "game",
     scores: {},
     problem: "Stopped",
-    responses: [{ ms: 1, canUseTools: true, isFix: false, toolResults: [], isOutage: true }],
+    responses: [{ ms: 1, toolResults: [], isOutage: true }],
   },
 ];
 
@@ -536,7 +483,7 @@ test("a run that was stopped or had an outage isn't compared with if an earlier 
 test("a judge's outage is reported, and that run isn't compared with", async () => {
   const judged = async (reply: Reply | Error) => {
     const models = {
-      coach: { name: "coach", model: fakeModel(GOOD).model },
+      coach: { name: "coach", model: fakeModel(...GOOD).model },
       judge: { name: "judge", model: fakeModel(verdict(true), reply).model },
     };
     const text = await runEvals({ games: [GAME], turns: [] }, { ...models, stockfish }, folder);
@@ -567,7 +514,7 @@ test("with nothing better, a finished run with an outage is compared with", () =
 
 test("errors that count against the model are listed", async () => {
   const models = {
-    coach: { name: "coach", model: fakeModel(GOOD, GOOD, new Error("Too long")).model },
+    coach: { name: "coach", model: fakeModel(...GOOD, new Error("Too long")).model },
     judge: { name: "judge", model: fakeModel(verdict(true)).model },
   };
   const cases = { games: [GAME, { ...GAME, id: "long" }], turns: [] };
@@ -580,23 +527,26 @@ test("errors that count against the model are listed", async () => {
 
 test("what's done is saved along the way, so stopping a run loses little", async () => {
   const seen: Pick<Run, "isFinished" | "cases">[] = [];
-  const watched = (reply: Reply): Model => ({
-    async chat() {
-      for (const name of readdirSync(folder)) {
-        seen.push(JSON.parse(readFileSync(join(folder, name), "utf8")) as Run);
-      }
-      return reply;
-    },
-  });
+  const watched = (...replies: Reply[]): Model => {
+    const { model } = fakeModel(...replies);
+    return {
+      chat(...args) {
+        for (const name of readdirSync(folder)) {
+          seen.push(JSON.parse(readFileSync(join(folder, name), "utf8")) as Run);
+        }
+        return model.chat(...args);
+      },
+    };
+  };
   const models = {
-    coach: { name: "coach", model: watched(GOOD) },
+    coach: { name: "coach", model: watched(DONE, ...GOOD) },
     judge: { name: "judge", model: watched(verdict(true)) },
   };
 
   await runEvals({ games: [GAME], turns: [turn({})] }, { ...models, stockfish }, folder);
 
-  // Before each of the game's two questions, and then before each of the judge's two verdicts.
-  expect(seen.map(({ cases }) => cases.length)).toEqual([1, 1, 2, 2]);
+  // Before each of the game's three turns, and then before each of the judge's two verdicts.
+  expect(seen.map(({ cases }) => cases.length)).toEqual([1, 1, 1, 2, 2]);
   expect(seen.every(({ isFinished }) => !isFinished)).toBe(true);
   expect(readdirSync(folder)).toHaveLength(1);
 });
@@ -605,7 +555,7 @@ test("if the scores can't be saved, they're still shown", async () => {
   const file = join(folder, "file");
   writeFileSync(file, "");
   const models = {
-    coach: { name: "coach", model: fakeModel(GOOD).model },
+    coach: { name: "coach", model: fakeModel(...GOOD).model },
     judge: { name: "judge", model: fakeModel(verdict(true)).model },
   };
 

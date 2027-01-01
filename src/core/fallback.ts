@@ -4,7 +4,6 @@ import { inOrder, type Mistake } from "./mistakeFinder";
 const REASONS = {
   stopped: "The AI model stopped before it finished.",
   "out-of-time": "The AI model ran out of time.",
-  "failed-checks": "The AI model's answer didn't match Stockfish's results.",
 };
 
 export type FallbackReason = keyof typeof REASONS;

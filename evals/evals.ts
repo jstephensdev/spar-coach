@@ -1,4 +1,4 @@
-import { betterMoveInstructions, mistakeInstructions } from "../src/core/agent";
+import { instructions } from "../src/core/agent";
 import { MOST } from "../src/core/answer";
 import type { Model } from "../src/core/model";
 import type { Stockfish } from "../src/core/stockfish";
@@ -25,7 +25,7 @@ export async function runEvals(
     model: coach.name,
     judge: judge?.name,
     // They differ a little for a game with only one or two mistakes.
-    instructions: [mistakeInstructions(MOST), betterMoveInstructions(MOST)].join("\n\n---\n\n"),
+    instructions: instructions(MOST),
     isFinished: false,
     cases,
   };
