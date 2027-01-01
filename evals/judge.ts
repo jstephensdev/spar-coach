@@ -15,7 +15,6 @@ export type Verdict = {
 
 const JUDGE_MS = 60_000;
 
-// The questions are from "Judging the coaching" in CONTRIBUTING.md.
 const INSTRUCTIONS = `You check a chess coach's work. You will get facts from Stockfish about the mistakes in a game, and the coach's explanation of one of them. In all of it, "you" is the player.
 
 Answer three questions:

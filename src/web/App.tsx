@@ -226,7 +226,7 @@ export function App() {
 const withExplanations = ({ mistakes, explained }: SavedReview): ShownMistake[] =>
   mistakes.map((mistake) => {
     const moment = explained?.moments.find(({ moveNumber }) => moveNumber === mistake.moveNumber);
-    // The model can choose any of Stockfish's best moves, and its reasons are about that one.
+    // An older review may explain another of Stockfish's best moves, not the first one.
     return moment ? { ...moment, best: moment.better } : mistake;
   });
 

@@ -7,7 +7,7 @@ import type { Response, Told } from "./recorder";
 /** From 0 to 1, or null where a score doesn't apply, so that it isn't counted. */
 export type Scores = Record<string, number | null>;
 
-/** The aim for each response, in DESIGN.md. */
+/** A response that takes less than this counts as quick. */
 const QUICK_MS = 10_000;
 
 /** How a whole run went. `keyMoves` are the mistakes a good answer explains. */
