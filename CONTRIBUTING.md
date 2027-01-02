@@ -102,7 +102,7 @@ Each run is saved in `private/evals/` and compared with the last. It also lists 
 ### Choices to remember
 
 - **Every run uses the same facts.** Stockfish's answers vary a little, so what it found in each game is saved in `evals/data/mistakes.json`. `try_move` still asks Stockfish, as the agent can choose any legal move, so its answers can't be saved in advance. It's rarely used.
-- **Tools are checked with the move they're for,** as looking at the wrong mistake isn't right. For each key mistake, the agent should look at the mistake, then at the better move.
+- **Tools are checked with the move they're for,** as looking at the wrong mistake isn't right. The agent should look at the mistake, then at the better move. It should do that for every mistake in a game with one or two, and for the key one in a longer list.
 
 ### Reviewing the explanations
 

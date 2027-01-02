@@ -19,7 +19,7 @@ export type Coaching =
 const MAX_TURNS = 20;
 const MAX_FAILURES_IN_A_ROW = 3;
 /** From the start, including finding the mistakes (AGENT-06). */
-export const TIME_MS = 60_000;
+export const TIME_MS = 120_000;
 
 /** What to explain, as small models make up more if they're asked for more than there are. */
 function describeChoice(mistakeCount: number): string {

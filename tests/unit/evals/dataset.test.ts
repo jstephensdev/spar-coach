@@ -48,6 +48,15 @@ test.each(GAMES)("$id: its saved mistakes include the key ones", ({ keyMoves, mi
   expect(saved).toEqual(expect.arrayContaining(keyMoves));
 });
 
+test("the agent should look up every mistake in a game with one or two, as it's told to explain them all", () => {
+  const movesToLookUp = (id: string) => GAMES.find((one) => one.id === id)!.movesToLookUp;
+
+  expect(movesToLookUp("missed-mate")).toEqual([4]);
+  expect(movesToLookUp("weak-king")).toEqual([2, 1]);
+  // It can choose which ones to explain here, but any good answer has the key one.
+  expect(movesToLookUp("greedy-knight")).toEqual([5]);
+});
+
 test.each(TURNS)(
   "$id: its calls are ones that work",
   async ({ game: id, before, expected }) => {

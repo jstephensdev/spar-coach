@@ -71,7 +71,7 @@ export const unscored = (
 
 /** Coaches a whole game as the app does, but with the mistakes that were saved for it. */
 export async function runGame(
-  { id, game, mistakes, keyMoves }: GameCase,
+  { id, game, mistakes, movesToLookUp }: GameCase,
   stockfish: Stockfish,
   model: Model,
 ): Promise<CaseResult> {
@@ -79,14 +79,14 @@ export async function runGame(
   const coaching = await coachGame(game, stockfish, recorder, undefined, mistakes);
   const problem = responses.find(({ isOutage }) => isOutage)?.failure;
   if (problem) return { ...unscored(id, "game", problem, responses), coaching };
-  const scores = scoreToolOrder(responses, keyMoves);
+  const scores = scoreToolOrder(responses, movesToLookUp);
   const tools = createTools(game, stockfish, mistakes);
   const facts = new Set(told);
   for (const { tool, moveNumber } of mistakes.flatMap((one) => expectedCalls(one.moveNumber))) {
     const input = JSON.stringify({ move_number: moveNumber });
     facts.add((await tools.run({ id: "look", name: tool, arguments: input })).text);
   }
-  const calls = keyMoves.flatMap(expectedCalls).map(describeExpected);
+  const calls = movesToLookUp.flatMap(expectedCalls).map(describeExpected);
   const wanted = `${calls.join(", ")}, then an answer`;
   return { id, kind: "game", scores, wanted, responses, coaching, facts: [...facts] };
 }

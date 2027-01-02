@@ -165,7 +165,7 @@ export function App() {
               title="Looking through your game"
               step={`Finding${coach.name ? " and explaining" : ""} your biggest mistakes`}
             >
-              {coach.name ? "This can take up to a minute." : "This takes up to 10 seconds."}
+              {coach.name ? "This can take up to two minutes." : "This takes up to 10 seconds."}
             </Progress>
           )}
         </div>

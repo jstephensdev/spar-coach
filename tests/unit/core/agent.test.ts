@@ -162,7 +162,7 @@ test.each<[string, Prepared, number, string]>([
   // Two failures in a row aren't enough to stop it.
   ["20 turns", use(BAD, BAD, LOOK), 20, "stopped before it finished"],
   ["3 failed calls in a row", use(BAD), 4, "stopped before it finished"],
-  ["1 minute", never, 2, "ran out of time"],
+  ["2 minutes", never, 2, "ran out of time"],
   ["the model failing", new Error("It stopped"), 2, "stopped before it finished"],
   ["an empty reply", { content: " ", toolCalls: [] }, 2, "stopped before it finished"],
 ])(
@@ -171,7 +171,7 @@ test.each<[string, Prepared, number, string]>([
     const { model, turns } = fakeModel(look(7), reply);
     const run = runTimed(fakeStockfish(), model);
 
-    await vi.advanceTimersByTimeAsync(60 * SECONDS);
+    await vi.advanceTimersByTimeAsync(120 * SECONDS);
 
     expect(run.result()).toMatchObject({
       kind: "unexplained",
@@ -201,7 +201,7 @@ test("FIND-10: if the mistakes can't be found, the run ends with the error", asy
   expect(turns).toHaveLength(0);
 });
 
-test("AGENT-06: at 1 minute from the start, including finding the mistakes, the run stops", async () => {
+test("AGENT-06: at 2 minutes from the start, including finding the mistakes, the run stops", async () => {
   const stockfish = fakeStockfish();
   const slow: Stockfish = {
     ...stockfish,
@@ -212,7 +212,7 @@ test("AGENT-06: at 1 minute from the start, including finding the mistakes, the 
   };
   const run = runTimed(slow, fakeModel(never).model);
 
-  await vi.advanceTimersByTimeAsync(60 * SECONDS - 1);
+  await vi.advanceTimersByTimeAsync(120 * SECONDS - 1);
   expect(run.result()).toBeUndefined();
   await vi.advanceTimersByTimeAsync(1);
 
@@ -233,7 +233,7 @@ test("AGENT-06: the model is told to stop when time runs out", async () => {
   };
   runTimed(fakeStockfish(), model);
 
-  await vi.advanceTimersByTimeAsync(60 * SECONDS - 1);
+  await vi.advanceTimersByTimeAsync(120 * SECONDS - 1);
   expect(signal!.aborted).toBe(false);
   await vi.advanceTimersByTimeAsync(1);
   expect(signal!.aborted).toBe(true);

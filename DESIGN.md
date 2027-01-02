@@ -31,7 +31,7 @@ Why Spar Coach is built the way it is. The [spec](docs/spec.md) says what it doe
 | Reasons | One tool shows what followed the move played, and another what would follow the better move. Code says what happens in each | It keeps what happened apart from what could have happened, and code works out captures reliably |
 | Choosing mistakes | The model picks the two or three with the most useful lessons | The biggest mistake isn't always the one worth learning from |
 | Advice | Written by the model for each position, never from a preset list | The mistakes aren't known until Stockfish has looked at the game |
-| Limits | The [limits](docs/spec.md#agent), including one minute for a whole run, are there to stop a run that's stuck | The model decides when it's finished, and good explanations matter more than quick ones |
+| Limits | The [limits](docs/spec.md#agent), including two minutes for a whole run, are there to stop a run that's stuck | The model decides when it's finished, and good explanations matter more than quick ones |
 | Agent access | It can't change games, files or saved reviews. The server saves the review | A mistake it makes can only affect its own explanations |
 | Checking | The moves and scores shown for each mistake come from Stockfish, and an empty answer [isn't accepted](docs/spec.md#checking-the-answer) | Code can't check that an explanation is true, so that's [judged apart from the tests](CONTRIBUTING.md#judging-the-coaching) |
 

@@ -39,6 +39,47 @@
     ]
   },
   {
+    "id": "look-at-the-second-of-two",
+    "about": "It has looked into the bigger of two mistakes, so it should look at the other before explaining both.",
+    "game": "false-pin",
+    "before": [
+      { "tool": "look_at_mistake", "input": { "move_number": 6 } },
+      { "tool": "look_at_better_move", "input": { "move_number": 6 } }
+    ],
+    "expected": [
+      { "tool": "look_at_mistake", "moveNumber": 11 },
+      { "tool": "look_at_better_move", "moveNumber": 11 }
+    ]
+  },
+  {
+    "id": "look-at-another-of-four",
+    "about": "It has looked into one of four mistakes, and is asked to explain two or three, so it should look at any other.",
+    "game": "greedy-knight",
+    "before": [
+      { "tool": "look_at_mistake", "input": { "move_number": 5 } },
+      { "tool": "look_at_better_move", "input": { "move_number": 5 } }
+    ],
+    "expected": [
+      { "tool": "look_at_mistake", "moveNumber": 4 },
+      { "tool": "look_at_mistake", "moveNumber": 6 },
+      { "tool": "look_at_mistake", "moveNumber": 7 },
+      { "tool": "look_at_better_move", "moveNumber": 4 },
+      { "tool": "look_at_better_move", "moveNumber": 6 },
+      { "tool": "look_at_better_move", "moveNumber": 7 }
+    ]
+  },
+  {
+    "id": "look-at-the-second-better-move",
+    "about": "It has looked into one mistake, and seen what went wrong in the other, but not its better move.",
+    "game": "missed-capture",
+    "before": [
+      { "tool": "look_at_mistake", "input": { "move_number": 5 } },
+      { "tool": "look_at_better_move", "input": { "move_number": 5 } },
+      { "tool": "look_at_mistake", "input": { "move_number": 9 } }
+    ],
+    "expected": [{ "tool": "look_at_better_move", "moveNumber": 9 }]
+  },
+  {
     "id": "answer-after-the-only-mistake",
     "about": "It has looked into the only mistake, so it's ready to answer.",
     "game": "time-trouble",

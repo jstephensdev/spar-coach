@@ -816,7 +816,7 @@ test("PAGE-05: with a model, the page says that it can take longer", async () =>
 
   await userEvent.click(screen.getAllByRole("button", { name: "Coach me" })[0]!);
 
-  expect(screen.getByRole("status")).toHaveTextContent("This can take up to a minute.");
+  expect(screen.getByRole("status")).toHaveTextContent("This can take up to two minutes.");
   expect(screen.getByRole("status")).toHaveTextContent(
     "Finding and explaining your biggest mistakes",
   );
