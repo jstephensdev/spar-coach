@@ -9,15 +9,15 @@ export type Scores = Record<string, number>;
 export const expectedCalls = (moveNumber: number): ExpectedCall[] =>
   ["look_at_mistake", "look_at_better_move"].map((tool) => ({ tool, moveNumber }));
 
-/** The share of the expected calls that were made in order, over all the key mistakes. */
+/** The share of the expected calls that were made in order, over all the mistakes to look up. */
 export function scoreToolOrder(
   responses: readonly Response[],
-  keyMoves: readonly number[],
+  movesToLookUp: readonly number[],
 ): Scores {
   const calls = responses.flatMap(({ reply }) => reply?.toolCalls ?? []);
   let expectedCount = 0;
   let foundCount = 0;
-  for (const moveNumber of keyMoves) {
+  for (const moveNumber of movesToLookUp) {
     const expected = expectedCalls(moveNumber);
     let found = 0;
     for (const call of calls) {

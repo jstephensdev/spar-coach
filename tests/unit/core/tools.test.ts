@@ -88,6 +88,15 @@ test("AGENT-02: there are three tools, and any other is an error", async () => {
   });
 });
 
+test("AGENT-02: each tool says when to use it", () => {
+  const { tools } = start();
+
+  const [lookAtMistake, lookAtBetterMove, tryMove] = tools.list;
+  expect(lookAtMistake!.description).toContain("Use it once for each mistake you explain");
+  expect(lookAtBetterMove!.description).toContain("Use it once for each mistake you explain");
+  expect(tryMove!.description).toContain("use look_at_better_move for that");
+});
+
 test("FACT-04, FACT-05, FACT-06: look_at_mistake gives the position and what followed", async () => {
   const { text } = await start().run("look_at_mistake", { move_number: 3 });
 

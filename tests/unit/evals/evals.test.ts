@@ -95,6 +95,19 @@ test.each([
   expect(scores).toMatchObject({ "Tool order": score });
 });
 
+test("looking up only one of two mistakes gets half the tool order score", async () => {
+  const game = { ...GAME, movesToLookUp: [3, 7] };
+
+  const { scores, wanted } = await runGame(
+    game,
+    stockfish,
+    fakeModel(...lookAtBoth(3), ANSWER).model,
+  );
+
+  expect(scores).toEqual({ "Tool order": 0.5 });
+  expect(wanted).toContain("look_at_mistake 7, look_at_better_move 7");
+});
+
 test("a game without an answer is judged too", async () => {
   const judge = fakeModel(verdict(1));
 
@@ -142,7 +155,7 @@ test("a model that runs out of time scores nothing, as that's its own doing", as
       new Promise((_, reject) => signal!.addEventListener("abort", () => reject(signal!.reason))),
   };
   const running = coachAndJudge(slow, fakeModel(verdict(1)).model);
-  await vi.advanceTimersByTimeAsync(60_000);
+  await vi.advanceTimersByTimeAsync(120_000);
   vi.useRealTimers();
 
   const { scores, problem } = await running;
@@ -424,7 +437,7 @@ test("a case without a score in one run isn't compared for it", () => {
     judge: "two",
     instructions: "",
     isFinished: true,
-    cases: scores.map((score, index) => ({
+    cases: scores.map((score, index): Run["cases"][number] => ({
       id: `game-${index}`,
       kind: "game",
       scores: score === undefined ? {} : { "Output quality": score },

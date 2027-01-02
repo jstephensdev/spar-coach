@@ -1,6 +1,6 @@
 import { Chess, type Color } from "chess.js";
 import { expect, test } from "vitest";
-import { describeMoves } from "../../../src/core/describeMoves";
+import { describeMoves, movesToShow } from "../../../src/core/describeMoves";
 
 /** What happens in `line`, after the moves in `before`. Both are as people write them. */
 function describe(before: string, line: string, player: Color = "w"): string {
@@ -49,6 +49,15 @@ test("FACT-06: covers only the moves shown, which are the move and the seven aft
 
   expect(describe("e4 e5", `${eightMoves} Nxe5 Nxe5`)).toBe(
     "What happens: the bot's pawn takes your bishop on b5.",
+  );
+});
+
+test("FACT-01, FACT-06: a trade on one square is shown to its end", () => {
+  const cutMidTrade = "f3 e5 e4 d5 d4 dxe4 dxe5 Qxd1+".split(" ");
+
+  expect(movesToShow([...cutMidTrade, "Kxd1", "Nc6"])).toEqual([...cutMidTrade, "Kxd1"]);
+  expect(describeMoves(new Chess(), [...cutMidTrade, "Kxd1", "Nc6"], "w")).toContain(
+    "The bot's queen takes your queen on d1. Your king takes the bot's queen on d1.",
   );
 });
 

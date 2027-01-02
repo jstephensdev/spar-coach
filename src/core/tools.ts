@@ -1,6 +1,6 @@
 import { Chess, type Color } from "chess.js";
 import type { FinishedGame } from "./backup";
-import { describeMoves, MOVES_SHOWN } from "./describeMoves";
+import { describeMoves, movesToShow } from "./describeMoves";
 import { CLOSE_DEPTH, toReadable, type Mistake } from "./mistakeFinder";
 import type { FailedBy, Tool, ToolCall } from "./model";
 import type { Line, Stockfish } from "./stockfish";
@@ -26,7 +26,7 @@ const MOVE_NUMBER = { type: "integer", description: "The mistake's move number, 
 const LOOK_AT_MISTAKE: Tool = {
   name: "look_at_mistake",
   description:
-    "Shows what went wrong in one of the mistakes: the position, the move the player made, and what followed it.",
+    "Shows what went wrong in one of the mistakes: the position, the move the player made, and what followed it. Use it once for each mistake you explain.",
   parameters: {
     type: "object",
     properties: { move_number: MOVE_NUMBER },
@@ -37,7 +37,7 @@ const LOOK_AT_MISTAKE: Tool = {
 const LOOK_AT_BETTER_MOVE: Tool = {
   name: "look_at_better_move",
   description:
-    "Shows why the better move works for one of the mistakes: what would have followed it.",
+    "Shows why the better move works for one of the mistakes: what would have followed it. Use it once for each mistake you explain, after look_at_mistake.",
   parameters: {
     type: "object",
     properties: { move_number: MOVE_NUMBER },
@@ -48,7 +48,7 @@ const LOOK_AT_BETTER_MOVE: Tool = {
 const TRY_MOVE: Tool = {
   name: "try_move",
   description:
-    "Asks Stockfish about a different move the player could have made instead of one of the mistakes. Gives its score and what would have followed.",
+    "Asks Stockfish about a different move the player could have made instead of one of the mistakes. Gives its score and what would have followed. It doesn't show the better move, so use look_at_better_move for that.",
   parameters: {
     type: "object",
     properties: {
@@ -171,7 +171,7 @@ function readMove(board: Chess, move: string): string | undefined {
 
 /** Such as "Bb5 (+0.35), then a6 Ba4". */
 export function describeLine({ score, moves }: Line, player: Color): string {
-  const [move, ...rest] = moves;
-  const then = rest.length ? `, then ${rest.slice(0, MOVES_SHOWN).join(" ")}` : "";
+  const [move, ...rest] = movesToShow(moves);
+  const then = rest.length ? `, then ${rest.join(" ")}` : "";
   return `${move} (${describeScore(score, player)})${then}`;
 }

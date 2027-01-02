@@ -23,7 +23,7 @@ What the coach does, as numbered acceptance criteria: behavior a person or a tes
 
 ## Chess facts
 
-- **FACT-01** Every score and line of play given to the model comes from Stockfish at depth 16, unless cut short (`FIND-09`). The model is shown up to seven of the moves that follow.
+- **FACT-01** Every score and line of play given to the model comes from Stockfish at depth 16, unless cut short (`FIND-09`). The model is shown up to seven of the moves that follow, and the rest of a trade if it would stop in the middle of one.
 - **FACT-02** A forced mate is given as the number of moves to mate and for which side, never as a score in pawns.
 - **FACT-03** The result for each mistake on the mistake finder's list is saved for the run with its own ID, such as `A3`. The model isn't given the IDs.
 - **FACT-04** The move the player made also has a score from Stockfish, even when it isn't one of the best three, and the line that follows it, starting with the opponent's best reply.
@@ -53,10 +53,10 @@ What the coach does, as numbered acceptance criteria: behavior a person or a tes
 ## Agent
 
 - **AGENT-01** It starts with how the game ended and a list of the mistakes, biggest first, with only the move played and the time left. Its tools give it everything else.
-- **AGENT-02** It has three tools and no other access: `look_at_mistake`, `look_at_better_move` and `try_move` (one other move).
+- **AGENT-02** It has three tools and no other access: `look_at_mistake`, `look_at_better_move` and `try_move` (one other move). Each one's description says what it does and when to use it.
 - **AGENT-03** A bad call or an engine failure goes back to it as an error saying what was wrong.
 - **AGENT-04** The run stops after 20 turns or 3 failed calls in a row. `try_move` can ask Stockfish 4 times.
-- **AGENT-06** The run stops at 1 minute, including finding the mistakes. If it stops before the agent has answered, there's no answer, and `PAGE-11` applies.
+- **AGENT-06** The run stops at 2 minutes, including finding the mistakes. If it stops before the agent has answered, there's no answer, and `PAGE-11` applies.
 - **AGENT-10** It chooses what to look at and in what order, and is finished when it replies without using a tool.
 
 ## Answer

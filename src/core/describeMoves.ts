@@ -3,7 +3,23 @@ import { outcomeOf } from "./backup";
 import { ENDINGS, PIECES } from "./words";
 
 /** How many of the moves that follow the model is shown, so that results stay short. */
-export const MOVES_SHOWN = 7;
+const MOVES_SHOWN = 7;
+
+/** The first move and those that follow. A trade isn't cut short, as it would look like a loss. */
+export function movesToShow(moves: readonly string[]): readonly string[] {
+  let count = MOVES_SHOWN + 1;
+  while (isTakenBack(moves[count - 1], moves[count])) count++;
+  return moves.slice(0, count);
+}
+
+/** Whether both moves are captures on the same square. */
+function isTakenBack(move = "", next = ""): boolean {
+  const areCaptures = move.includes("x") && next.includes("x");
+  return areCaptures && squareOf(move) === squareOf(next);
+}
+
+/** Where a move lands, such as "d1" for "Qxd1+". */
+const squareOf = (san: string) => san.replace(/=.|[+#]/g, "").slice(-2);
 
 /**
  * What happens in the moves shown, in plain words, for the model: each capture, promotion,
@@ -15,7 +31,7 @@ export function describeMoves(chess: Chess, moves: readonly string[], player: Co
   board.loadPgn(chess.pgn());
   const events: string[] = [];
 
-  for (const san of moves.slice(0, MOVES_SHOWN + 1)) {
+  for (const san of movesToShow(moves)) {
     const move = board.move(san);
     const outcome = outcomeOf(board);
     if (move.captured || move.promotion || outcome) events.push(describeMove(move, player));

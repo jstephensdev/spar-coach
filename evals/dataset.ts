@@ -17,6 +17,8 @@ export type GameCase = {
   mistakes: Mistake[];
   /** The player's moves that any good answer would explain. Never more than two. */
   keyMoves: number[];
+  /** Every mistake if there are only one or two, as the agent is told to explain them all. */
+  movesToLookUp: number[];
 };
 
 /** One turn, at some point in a run, and what the model should do next. */
@@ -48,13 +50,12 @@ type Written = {
   keyMoves: number[];
 };
 
-export const GAMES: GameCase[] = (games as Written[]).map((written) => ({
-  id: written.id,
-  about: written.about,
-  game: readGame(written),
-  mistakes: (mistakes as Record<string, Mistake[]>)[written.id]!,
-  keyMoves: written.keyMoves,
-}));
+export const GAMES: GameCase[] = (games as Written[]).map((written) => {
+  const { id, about, keyMoves } = written;
+  const found = (mistakes as Record<string, Mistake[]>)[id]!;
+  const movesToLookUp = found.length <= 2 ? found.map(({ moveNumber }) => moveNumber) : keyMoves;
+  return { id, about, game: readGame(written), mistakes: found, keyMoves, movesToLookUp };
+});
 
 export const TURNS = turns as TurnCase[];
 
