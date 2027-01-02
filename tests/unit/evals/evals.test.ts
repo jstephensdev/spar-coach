@@ -508,6 +508,44 @@ test("errors that count against the model are listed", async () => {
   expect(text).toContain("Errors that count against the model (1):\n  long: Too long");
 });
 
+/** A run with one game, whose replies stopped for these reasons. */
+const stoppedBecause = (...reasons: (string | undefined)[]) =>
+  saved(1, {
+    cases: [
+      {
+        id: "game",
+        kind: "game",
+        scores: {},
+        responses: reasons.map((finishReason) => ({
+          ms: 1,
+          toolResults: [],
+          reply: { ...DONE, finishReason },
+        })),
+      },
+    ],
+  });
+
+test("replies that may have been cut off are listed, with the reason the service gave", () => {
+  const text = describeRun(stoppedBecause("stop", "length", "max_tokens"));
+
+  expect(text).toContain(
+    "Replies that may have been cut off (2):\n  game: length\n  game: max_tokens",
+  );
+});
+
+test("replies that don't say why they stopped are counted", () => {
+  const text = describeRun(stoppedBecause("stop", undefined, undefined));
+
+  expect(text).toContain("Replies that didn't say why they stopped: 2");
+});
+
+test("replies that finished normally aren't reported", () => {
+  const text = describeRun(stoppedBecause("tool_calls", "stop"));
+
+  expect(text).not.toContain("cut off");
+  expect(text).not.toContain("why they stopped");
+});
+
 test("what's done is saved along the way, so stopping a run loses little", async () => {
   const seen: Pick<Run, "isFinished" | "cases">[] = [];
   const watched = (...replies: Reply[]): Model => {

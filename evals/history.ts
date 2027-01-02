@@ -68,6 +68,9 @@ export function saveRun(folder: string, run: Run): string {
   return path;
 }
 
+/** The API's reasons for a reply that finished normally. Any other may mean it was cut off. */
+const NORMAL_REASONS = ["stop", "tool_calls"];
+
 const TITLES = { turn: "Single turns", game: "Whole games" };
 
 /** The scores as text, each with how it has changed since the last run. */
@@ -116,6 +119,22 @@ export function describeRun(run: Run, last?: Run, skipped = 0): string {
   if (errors.length) {
     lines.push("", `Errors that count against the model (${errors.length}):`, ...errors);
   }
+
+  const unusual: string[] = [];
+  let withoutReason = 0;
+  for (const { id, responses } of run.cases) {
+    for (const { reply } of responses) {
+      if (!reply) continue;
+      if (!reply.finishReason) withoutReason++;
+      else if (!NORMAL_REASONS.includes(reply.finishReason)) {
+        unusual.push(`  ${id}: ${reply.finishReason}`);
+      }
+    }
+  }
+  if (unusual.length) {
+    lines.push("", `Replies that may have been cut off (${unusual.length}):`, ...unusual);
+  }
+  if (withoutReason) lines.push("", `Replies that didn't say why they stopped: ${withoutReason}`);
 
   const times = run.cases.flatMap(({ responses }) => responses.map(({ ms }) => ms));
   if (times.length) {

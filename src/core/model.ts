@@ -7,7 +7,12 @@ export type Tool = { name: string; description: string; parameters: object };
 /** One use of a tool. The model writes `arguments`, so it may not be the JSON it should be. */
 export type ToolCall = { id: string; name: string; arguments: string };
 
-export type Reply = { content: string; toolCalls: ToolCall[] };
+export type Reply = {
+  content: string;
+  toolCalls: ToolCall[];
+  /** Why the model stopped, as its service put it. Missing if it didn't say. */
+  finishReason?: string;
+};
 
 export type Message =
   | { role: "system" | "user"; content: string }
@@ -124,18 +129,25 @@ function isJsonObject(text: string): boolean {
 
 /** The parts of the API's reply that are used, before they've been checked. */
 type Unchecked = {
-  choices?: { message?: { content?: unknown; tool_calls?: unknown } }[];
+  choices?: {
+    message?: { content?: unknown; tool_calls?: unknown };
+    finish_reason?: unknown;
+  }[];
 } | null;
 
 /** The model's message, or nothing if the reply isn't in the API's format. */
 function readReply(body: Unchecked): Reply | undefined {
-  const message = body?.choices?.[0]?.message;
+  const choice = body?.choices?.[0];
+  const message = choice?.message;
   if (!message) return undefined;
   const content = message.content ?? "";
   const calls = message.tool_calls ?? [];
   if (typeof content !== "string" || !Array.isArray(calls)) return undefined;
   const toolCalls = calls.map(readCall);
-  return toolCalls.every((call) => call !== undefined) ? { content, toolCalls } : undefined;
+  if (!toolCalls.every((call) => call !== undefined)) return undefined;
+  const reason = choice.finish_reason;
+  const finishReason = typeof reason === "string" ? reason : undefined;
+  return { content, toolCalls, finishReason };
 }
 
 function readCall(call: {

@@ -40,6 +40,22 @@ test("MODEL-02: an address that ends with a slash works too", async () => {
   expect(sent.url()).toBe("http://model.test/v1/chat/completions");
 });
 
+test("MODEL-02: why the model stopped is kept the way the service wrote it", async () => {
+  serviceSays({ choices: [{ message: { content: "Hi" }, finish_reason: "length" }] });
+
+  const reply = await createModel(SETTINGS).chat(HELLO);
+
+  expect(reply).toEqual({ content: "Hi", toolCalls: [], finishReason: "length" });
+});
+
+test("MODEL-02: a reply that doesn't say why the model stopped is still read", async () => {
+  serviceSays({ choices: [{ message: { content: "Hi" }, finish_reason: null }] });
+
+  const reply = await createModel(SETTINGS).chat(HELLO);
+
+  expect(reply).toEqual({ content: "Hi", toolCalls: [] });
+});
+
 test("MODEL-04: how much to think is sent if it's set", async () => {
   const sent = serviceSays(answer({ content: "Hi" }));
 
