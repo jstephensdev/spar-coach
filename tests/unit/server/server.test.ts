@@ -326,23 +326,8 @@ test("SAVE-01: a review that can't be saved is still given, saying that it isn't
   expect(logged).toHaveBeenCalled();
 });
 
-/** Saves the model's explanation of one mistake. */
-const save = (move_number: number) => ({
-  id: `move-${move_number}`,
-  name: "save_explanation",
-  arguments: JSON.stringify({
-    move_number,
-    why_mistake: `Why ${move_number} was a mistake.`,
-    why_better: "Why it's better.",
-    how_to_improve: "What to do next time.",
-  }),
-});
-const SAVES_BOTH: Reply = { content: "", toolCalls: [save(7), save(3)] };
-const FINISHES: Reply = { content: "I'm done.", toolCalls: [] };
-/** Explains both of `GAME`'s mistakes, and finishes once it's told that they're saved. */
-const EXPLAINS: Model = {
-  chat: async (messages) => (messages.at(-1)!.role === "tool" ? FINISHES : SAVES_BOTH),
-};
+const ANSWER: Reply = { content: "Move 3 gave away your queen.", toolCalls: [] };
+const EXPLAINS: Model = { chat: async () => ANSWER };
 const FAILS: Model = { chat: () => Promise.reject(new Error("It stopped")) };
 const twoMistakes = () => fakeStockfish({ 4: 300, 12: 500 }).stockfish;
 
@@ -357,11 +342,7 @@ test("PAGE-06, PAGE-07: with a model, the mistakes and the explanations come tog
     isSaved: true,
     review: {
       mistakes: [{ moveNumber: 3 }, { moveNumber: 7 }],
-      explained: {
-        model: "some/model",
-        leftOut: 0,
-        moments: [{ moveNumber: 3, whyMistake: "Why 3 was a mistake." }, { moveNumber: 7 }],
-      },
+      explained: { model: "some/model", answer: ANSWER.content },
     },
   });
 });
@@ -373,7 +354,7 @@ test("SAVE-01, SAVE-03: explanations are saved with the model's name, and found 
 
   const last = await reviewed(address);
 
-  expect(last.review.explained?.moments).toHaveLength(2);
+  expect(last.review.explained).toEqual({ model: "some/model", answer: ANSWER.content });
   expect(await savedFor(await start(undefined, reviews), GAME)).toEqual([last.review]);
 });
 
@@ -509,16 +490,7 @@ const MISTAKE = {
   position: "",
 };
 const REVIEW = { gameId: id(1), reviewedAt: NOON, mistakes: [MISTAKE] };
-const MOMENT = {
-  moveNumber: 7,
-  played: LINE,
-  better: LINE,
-  timeLeftMs: 1000,
-  whyMistake: "a",
-  whyBetter: "b",
-  howToImprove: "c",
-};
-const EXPLAINED = { model: "some/model", moments: [MOMENT], leftOut: 0 };
+const EXPLAINED = { model: "some/model", answer: ANSWER.content };
 
 test.each([
   ["half a file", '{"gameId":'],
@@ -538,15 +510,8 @@ test.each([
   ["a reason that isn't text", JSON.stringify({ ...REVIEW, problem: {} })],
   ["empty explanations", JSON.stringify({ ...REVIEW, explained: null })],
   [
-    "explanations of nothing",
-    JSON.stringify({ ...REVIEW, explained: { ...EXPLAINED, moments: [] } }),
-  ],
-  [
-    "an explanation with a part missing",
-    JSON.stringify({
-      ...REVIEW,
-      explained: { ...EXPLAINED, moments: [{ ...MOMENT, whyBetter: undefined }] },
-    }),
+    "an answer that isn't text",
+    JSON.stringify({ ...REVIEW, explained: { ...EXPLAINED, answer: {} } }),
   ],
 ])("SAVE-01: a damaged review, with %s, counts as none until it's replaced", async (_, content) => {
   vi.spyOn(console, "error").mockImplementation(() => {});
@@ -563,7 +528,7 @@ test.each([
 
 test.each([
   ["no explanations", REVIEW],
-  ["explanations", { ...REVIEW, explained: EXPLAINED }],
+  ["an answer", { ...REVIEW, explained: EXPLAINED }],
   ["a reason for having none", { ...REVIEW, problem: "The AI model ran out of time." }],
 ])("SAVE-01: a review with %s that isn't damaged is given as it was saved", async (_, saved) => {
   const reviews = newFolder();

@@ -4,7 +4,7 @@
 
 Spar Coach reads a backup from [Spar](https://github.com/jstephensdev/spar), a chess app with a bot that adapts to your rating. Choose a finished game, and Stockfish finds your biggest mistakes, with a better move for each. If you connect an AI model, it picks the ones with the most useful lessons and explains them.
 
-> **Status:** it works, but the AI model's explanations can be wrong, and how often hasn't been reliably measured yet. In [tests with a real model](CONTRIBUTING.md#results), it took the right next step in 7 of 9 situations. Finding mistakes with Stockfish works without a model.
+> **Status:** it works, but the AI model's explanations can be wrong, and how often hasn't been reliably measured yet. In [tests with a real model](CONTRIBUTING.md#results), it looked up the most important mistakes in 13 of 14 games, but its answers averaged only 5.4 out of 10. Finding mistakes with Stockfish works without a model.
 
 ## Features
 
@@ -17,7 +17,7 @@ Spar Coach reads a backup from [Spar](https://github.com/jstephensdev/spar), a c
 
 ## How it works
 
-Stockfish lists the biggest mistakes. The AI model is an agent: it chooses which ones to look at, looks up what happened with tools, saves its explanations and decides when it's finished. The moves and scores shown always come from Stockfish, but the model's words can be wrong.
+Stockfish lists the biggest mistakes. The AI agent works with any model service that follows OpenAI's API format. It chooses which mistakes to look at, looks up what happened with tools, and replies with its explanations when it's ready. The moves and scores listed for each mistake always come from Stockfish, but the agent's explanations can be wrong. [Evals](CONTRIBUTING.md#judging-the-coaching) measure how good they are, so that changes can be tested.
 
 ## Run it yourself
 

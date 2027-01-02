@@ -86,7 +86,7 @@ const SCREENS: [title: string, text: string, open: (page: Page) => Promise<unkno
   ["Your biggest mistakes · Spar Coach", "The AI coach isn't connected yet.", openMistakes],
   [
     "Your biggest mistakes · Spar Coach",
-    "Practice this",
+    "From your coach",
     async (page) => {
       await giveMistakes(page, MISTAKES, EXPLAINED);
       await loadGames(page);

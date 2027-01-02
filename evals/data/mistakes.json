@@ -1,0 +1,1740 @@
+{
+  "missed-mate": [
+    {
+      "resultId": "A1",
+      "moveNumber": 4,
+      "played": {
+        "score": {
+          "centipawns": -282
+        },
+        "moves": [
+          "Qf3",
+          "Nd4",
+          "Qd1",
+          "Nxe4",
+          "d3",
+          "Nf6",
+          "Nf3",
+          "d5",
+          "Nxd4",
+          "dxc4",
+          "Nf3",
+          "cxd3",
+          "cxd3",
+          "Bd6",
+          "O-O",
+          "O-O",
+          "Re1",
+          "Re8",
+          "Nc3",
+          "h6",
+          "Ne4",
+          "Nxe4",
+          "dxe4"
+        ]
+      },
+      "best": {
+        "score": {
+          "mateIn": 1,
+          "winner": "w"
+        },
+        "moves": ["Qxf7#"]
+      },
+      "timeLeftMs": 573000,
+      "position": "Your pieces (White): king e1; queen h5; rooks a1, h1; bishops c1, c4; knights b1, g1; pawns a2, b2, c2, d2, e4, f2, g2, h2.\nThe bot's pieces (Black): king e8; queen d8; rooks a8, h8; bishops c8, f8; knights c6, f6; pawns a7, b7, c7, d7, e5, f7, g7, h7.\nCaptured from you: nothing. Captured from the bot: nothing.\nYour pieces that are attacked and undefended: queen h5, pawn e4.\nThe bot's pieces that are attacked and undefended: none."
+    }
+  ],
+  "queen-for-a-pawn": [
+    {
+      "resultId": "A1",
+      "moveNumber": 3,
+      "played": {
+        "score": {
+          "centipawns": -782
+        },
+        "moves": [
+          "Qxe5+",
+          "Nxe5",
+          "d4",
+          "Nc6",
+          "Nf3",
+          "d6",
+          "Bb5",
+          "f6",
+          "Nc3",
+          "Bd7",
+          "Bxc6",
+          "bxc6"
+        ]
+      },
+      "best": {
+        "score": {
+          "centipawns": -31
+        },
+        "moves": [
+          "Bc4",
+          "g6",
+          "Qf3",
+          "Nf6",
+          "Ne2",
+          "Bg7",
+          "d3",
+          "d6",
+          "Nbc3",
+          "Nb4",
+          "Kd1",
+          "O-O",
+          "a3",
+          "Nc6",
+          "Ke1",
+          "Nd4",
+          "Nxd4",
+          "exd4",
+          "Nd5"
+        ]
+      },
+      "timeLeftMs": 523000,
+      "position": "Your pieces (White): king e1; queen h5; rooks a1, h1; bishops c1, f1; knights b1, g1; pawns a2, b2, c2, d2, e4, f2, g2, h2.\nThe bot's pieces (Black): king e8; queen d8; rooks a8, h8; bishops c8, f8; knights c6, g8; pawns a7, b7, c7, d7, e5, f7, g7, h7.\nCaptured from you: nothing. Captured from the bot: nothing.\nYour pieces that are attacked and undefended: none.\nThe bot's pieces that are attacked and undefended: none."
+    },
+    {
+      "resultId": "A2",
+      "moveNumber": 7,
+      "played": {
+        "score": {
+          "centipawns": -1345
+        },
+        "moves": [
+          "Rh3",
+          "Bxh3",
+          "gxh3",
+          "exf3",
+          "h5",
+          "Nh4",
+          "Bd3",
+          "Nf6",
+          "Kf1",
+          "Be7",
+          "Nc3",
+          "O-O",
+          "Kg1",
+          "Bb4"
+        ]
+      },
+      "best": {
+        "score": {
+          "centipawns": -713
+        },
+        "moves": ["Ng5", "h6", "Nxe4", "Nxh4", "Nbd2", "Be7", "Nf3", "Kf8"]
+      },
+      "timeLeftMs": 369000,
+      "position": "Your pieces (White): king e1; rooks a1, h1; bishops c1, f1; knights b1, f3; pawns a2, b2, c2, d4, f2, g2, h4.\nThe bot's pieces (Black): king e8; queen d8; rooks a8, h8; bishops c8, f8; knights g6, g8; pawns a7, b7, c7, e4, f7, g7, h7.\nCaptured from you: a queen, a pawn. Captured from the bot: a pawn.\nYour pieces that are attacked and undefended: none.\nThe bot's pieces that are attacked and undefended: none."
+    },
+    {
+      "resultId": "A3",
+      "moveNumber": 2,
+      "played": {
+        "score": {
+          "centipawns": -24
+        },
+        "moves": [
+          "Qh5",
+          "Nc6",
+          "Bc4",
+          "g6",
+          "Qd1",
+          "Nf6",
+          "d3",
+          "Bg7",
+          "Nf3",
+          "d5",
+          "exd5",
+          "Nxd5",
+          "O-O",
+          "O-O",
+          "h3",
+          "Nf4",
+          "Re1",
+          "g5",
+          "Bxf4",
+          "exf4",
+          "c3",
+          "Kh8"
+        ]
+      },
+      "best": {
+        "score": {
+          "centipawns": 35
+        },
+        "moves": [
+          "Nf3",
+          "Nc6",
+          "Bb5",
+          "a6",
+          "Ba4",
+          "Nf6",
+          "O-O",
+          "Nxe4",
+          "d4",
+          "b5",
+          "Bb3",
+          "d5",
+          "dxe5",
+          "Be6",
+          "Nbd2",
+          "Nb4"
+        ]
+      },
+      "timeLeftMs": 561000,
+      "position": "Your pieces (White): king e1; queen d1; rooks a1, h1; bishops c1, f1; knights b1, g1; pawns a2, b2, c2, d2, e4, f2, g2, h2.\nThe bot's pieces (Black): king e8; queen d8; rooks a8, h8; bishops c8, f8; knights b8, g8; pawns a7, b7, c7, d7, e5, f7, g7, h7.\nCaptured from you: nothing. Captured from the bot: nothing.\nYour pieces that are attacked and undefended: none.\nThe bot's pieces that are attacked and undefended: none."
+    }
+  ],
+  "greedy-knight": [
+    {
+      "resultId": "A1",
+      "moveNumber": 5,
+      "played": {
+        "score": {
+          "centipawns": -690
+        },
+        "moves": [
+          "Nxf7",
+          "Qxg2",
+          "d3",
+          "Qxh1+",
+          "Kd2",
+          "Qxd1+",
+          "Kxd1",
+          "d5",
+          "Bxd5",
+          "Bg4+",
+          "Kd2",
+          "c6",
+          "Ne5",
+          "Nf3+",
+          "Nxf3",
+          "cxd5",
+          "Ke1"
+        ]
+      },
+      "best": {
+        "score": {
+          "centipawns": -55
+        },
+        "moves": [
+          "Bxf7+",
+          "Kd8",
+          "O-O",
+          "Qxe5",
+          "c3",
+          "Ne6",
+          "d3",
+          "Qf6",
+          "Bh5",
+          "g5",
+          "d4",
+          "Qg7",
+          "e5",
+          "Nh6",
+          "Re1",
+          "d6"
+        ]
+      },
+      "timeLeftMs": 531000,
+      "position": "Your pieces (White): king e1; queen d1; rooks a1, h1; bishops c1, c4; knights b1, e5; pawns a2, b2, c2, d2, e4, f2, g2, h2.\nThe bot's pieces (Black): king e8; queen g5; rooks a8, h8; bishops c8, f8; knights d4, g8; pawns a7, b7, c7, d7, f7, g7, h7.\nCaptured from you: nothing. Captured from the bot: a pawn.\nYour pieces that are attacked and undefended: knight e5, pawn g2.\nThe bot's pieces that are attacked and undefended: none."
+    },
+    {
+      "resultId": "A2",
+      "moveNumber": 7,
+      "played": {
+        "score": {
+          "mateIn": 1,
+          "winner": "b"
+        },
+        "moves": ["Be2", "Nf3#"]
+      },
+      "best": {
+        "score": {
+          "centipawns": -699
+        },
+        "moves": [
+          "Qe2",
+          "Nxe2",
+          "d3",
+          "Qxc4",
+          "dxc4",
+          "Kxf7",
+          "Be3",
+          "Nf6",
+          "Nd2",
+          "b6",
+          "f4",
+          "Nd4",
+          "Bxd4"
+        ]
+      },
+      "timeLeftMs": 497000,
+      "position": "Your pieces (White): king e1; queen d1; rooks a1, f1; bishops c1, c4; knights b1, f7; pawns a2, b2, c2, d2, f2, h2.\nThe bot's pieces (Black): king e8; queen e4; rooks a8, h8; bishops c8, f8; knights d4, g8; pawns a7, b7, c7, d7, g7, h7.\nCaptured from you: 2 pawns. Captured from the bot: 2 pawns.\nYour pieces that are attacked and undefended: none.\nThe bot's pieces that are attacked and undefended: rook h8."
+    },
+    {
+      "resultId": "A3",
+      "moveNumber": 4,
+      "played": {
+        "score": {
+          "centipawns": -73
+        },
+        "moves": [
+          "Nxe5",
+          "Qg5",
+          "Bxf7+",
+          "Kd8",
+          "O-O",
+          "Qxe5",
+          "c3",
+          "Ne6",
+          "d3",
+          "g6",
+          "Nd2",
+          "d6",
+          "d4",
+          "Qf6",
+          "Bxe6",
+          "Bxe6",
+          "d5",
+          "Bd7"
+        ]
+      },
+      "best": {
+        "score": {
+          "centipawns": 113
+        },
+        "moves": [
+          "Nxd4",
+          "exd4",
+          "O-O",
+          "Nf6",
+          "Re1",
+          "d6",
+          "c3",
+          "Be7",
+          "cxd4",
+          "d5",
+          "exd5",
+          "Nxd5",
+          "Qh5",
+          "c6",
+          "Nc3",
+          "O-O",
+          "Nxd5",
+          "cxd5",
+          "Qxd5",
+          "Be6",
+          "Qxd8"
+        ]
+      },
+      "timeLeftMs": 549000,
+      "position": "Your pieces (White): king e1; queen d1; rooks a1, h1; bishops c1, c4; knights b1, f3; pawns a2, b2, c2, d2, e4, f2, g2, h2.\nThe bot's pieces (Black): king e8; queen d8; rooks a8, h8; bishops c8, f8; knights d4, g8; pawns a7, b7, c7, d7, e5, f7, g7, h7.\nCaptured from you: nothing. Captured from the bot: nothing.\nYour pieces that are attacked and undefended: none.\nThe bot's pieces that are attacked and undefended: pawn e5."
+    },
+    {
+      "resultId": "A4",
+      "moveNumber": 6,
+      "played": {
+        "score": {
+          "centipawns": -756
+        },
+        "moves": ["Rf1", "Qxe4+", "Qe2", "Nxe2", "Bxe2", "Kxf7", "d3", "Qe7", "Be3"]
+      },
+      "best": {
+        "score": {
+          "centipawns": -628
+        },
+        "moves": [
+          "d3",
+          "Qxh1+",
+          "Kd2",
+          "Qxd1+",
+          "Kxd1",
+          "d5",
+          "Bxd5",
+          "Bg4+",
+          "Kd2",
+          "c6",
+          "Ne5",
+          "Nf3+",
+          "Nxf3",
+          "cxd5",
+          "Ne5",
+          "Nf6",
+          "exd5",
+          "Bh5",
+          "c4",
+          "Bc5",
+          "Kc2"
+        ]
+      },
+      "timeLeftMs": 514000,
+      "position": "Your pieces (White): king e1; queen d1; rooks a1, h1; bishops c1, c4; knights b1, f7; pawns a2, b2, c2, d2, e4, f2, h2.\nThe bot's pieces (Black): king e8; queen g2; rooks a8, h8; bishops c8, f8; knights d4, g8; pawns a7, b7, c7, d7, g7, h7.\nCaptured from you: a pawn. Captured from the bot: 2 pawns.\nYour pieces that are attacked and undefended: rook h1, pawn e4.\nThe bot's pieces that are attacked and undefended: rook h8."
+    }
+  ],
+  "protected-pawn": [
+    {
+      "resultId": "A1",
+      "moveNumber": 9,
+      "played": {
+        "score": {
+          "centipawns": -748
+        },
+        "moves": [
+          "Qxd5",
+          "Bxd5",
+          "c4",
+          "Bxc4",
+          "Bxc4",
+          "bxc4",
+          "Nbd2",
+          "Nxd2",
+          "Bxd2",
+          "Rg8",
+          "Rfd1",
+          "Be7",
+          "Bg5",
+          "Bxg5",
+          "Rxd8+",
+          "Bxd8"
+        ]
+      },
+      "best": {
+        "score": {
+          "centipawns": 37
+        },
+        "moves": [
+          "Nbd2",
+          "Nc5",
+          "c3",
+          "d4",
+          "Bxe6",
+          "Nxe6",
+          "cxd4",
+          "Ncxd4",
+          "Ne4",
+          "Be7",
+          "Be3",
+          "c5",
+          "b4",
+          "Qd5",
+          "Nxc5",
+          "Bxc5",
+          "bxc5",
+          "Nxf3+",
+          "Qxf3",
+          "Qxf3",
+          "gxf3",
+          "O-O-O"
+        ]
+      },
+      "timeLeftMs": 440000,
+      "position": "Your pieces (White): king g1; queen d1; rooks a1, f1; bishops b3, c1; knights b1, f3; pawns a2, b2, c2, e5, f2, g2, h2.\nThe bot's pieces (Black): king e8; queen d8; rooks a8, h8; bishops e6, f8; knights c6, e4; pawns a6, b5, c7, d5, f7, g7, h7.\nCaptured from you: a pawn. Captured from the bot: a pawn.\nYour pieces that are attacked and undefended: none.\nThe bot's pieces that are attacked and undefended: none."
+    }
+  ],
+  "time-trouble": [
+    {
+      "resultId": "A1",
+      "moveNumber": 11,
+      "played": {
+        "score": {
+          "centipawns": -668
+        },
+        "moves": [
+          "Qb6",
+          "Bxb6",
+          "Nxb6",
+          "Kh1",
+          "Bxb3",
+          "cxb3",
+          "d5",
+          "Bd3",
+          "d4",
+          "Nd1",
+          "Rac8",
+          "Rg1",
+          "a5",
+          "Nf2",
+          "Nbd5",
+          "exd5",
+          "Bd6"
+        ]
+      },
+      "best": {
+        "score": {
+          "centipawns": 48
+        },
+        "moves": [
+          "b5",
+          "Bf2",
+          "Qc7",
+          "Rfc1",
+          "Nb6",
+          "a4",
+          "Nc4",
+          "Qe1",
+          "b4",
+          "Nd5",
+          "Nxd5",
+          "exd5",
+          "Bxd5",
+          "Qxb4",
+          "Nxb2",
+          "c4",
+          "Bc6",
+          "Bb6",
+          "Qd7"
+        ]
+      },
+      "timeLeftMs": 34000,
+      "position": "Your pieces (Black): king g8; queen d8; rooks a8, f8; bishops e6, e7; knights d7, f6; pawns a6, b7, d6, e5, f7, g7, h7.\nThe bot's pieces (White): king g1; queen d2; rooks a1, f1; bishops e2, e3; knights b3, c3; pawns a2, b2, c2, e4, f3, g2, h2.\nCaptured from you: a pawn. Captured from the bot: a pawn.\nYour pieces that are attacked and undefended: none.\nThe bot's pieces that are attacked and undefended: none."
+    }
+  ],
+  "wrong-king-move": [
+    {
+      "resultId": "A1",
+      "moveNumber": 7,
+      "played": {
+        "score": {
+          "mateIn": 3,
+          "winner": "w"
+        },
+        "moves": ["Kg8", "Bxd5+", "Qxd5", "Qxd5+", "Be6", "Qxe6#"]
+      },
+      "best": {
+        "score": {
+          "centipawns": -109
+        },
+        "moves": [
+          "Ke6",
+          "Nc3",
+          "Nb4",
+          "Bb3",
+          "c6",
+          "a3",
+          "Na6",
+          "Nxd5",
+          "cxd5",
+          "d4",
+          "e4",
+          "Qxe4+",
+          "Kd7",
+          "Bxd5",
+          "Qe7",
+          "Kd1"
+        ]
+      },
+      "timeLeftMs": 395000,
+      "position": "Your pieces (Black): king f7; queen d8; rooks a8, h8; bishops c8, f8; knights c6, d5; pawns a7, b7, c7, e5, g7, h7.\nThe bot's pieces (White): king e1; queen f3; rooks a1, h1; bishops c1, c4; knight b1; pawns a2, b2, c2, d2, f2, g2, h2.\nCaptured from you: 2 pawns. Captured from the bot: a knight, a pawn.\nYour pieces that are attacked and undefended: none.\nThe bot's pieces that are attacked and undefended: none."
+    },
+    {
+      "resultId": "A2",
+      "moveNumber": 5,
+      "played": {
+        "score": {
+          "centipawns": -109
+        },
+        "moves": [
+          "Nxd5",
+          "Nxf7",
+          "Kxf7",
+          "Qf3+",
+          "Ke6",
+          "Nc3",
+          "Nb4",
+          "Bb3",
+          "c6",
+          "a3",
+          "Na6",
+          "Nxd5",
+          "cxd5",
+          "d4",
+          "Be7",
+          "O-O",
+          "Rf8",
+          "Qh5",
+          "Kd7",
+          "Bxd5",
+          "Nc7",
+          "Be4",
+          "exd4",
+          "Bd2",
+          "Bd6",
+          "Bg5"
+        ]
+      },
+      "best": {
+        "score": {
+          "centipawns": -1
+        },
+        "moves": [
+          "Na5",
+          "Bb5+",
+          "c6",
+          "dxc6",
+          "bxc6",
+          "Bd3",
+          "Nd5",
+          "Nf3",
+          "Bd6",
+          "O-O",
+          "Nf4",
+          "Re1",
+          "Nxd3",
+          "cxd3",
+          "O-O",
+          "Nc3",
+          "c5",
+          "b3",
+          "Nc6",
+          "Bb2",
+          "Re8"
+        ]
+      },
+      "timeLeftMs": 458000,
+      "position": "Your pieces (Black): king e8; queen d8; rooks a8, h8; bishops c8, f8; knights c6, f6; pawns a7, b7, c7, e5, f7, g7, h7.\nThe bot's pieces (White): king e1; queen d1; rooks a1, h1; bishops c1, c4; knights b1, g5; pawns a2, b2, c2, d2, d5, f2, g2, h2.\nCaptured from you: a pawn. Captured from the bot: nothing.\nYour pieces that are attacked and undefended: none.\nThe bot's pieces that are attacked and undefended: none."
+    }
+  ],
+  "weak-king": [
+    {
+      "resultId": "A1",
+      "moveNumber": 2,
+      "played": {
+        "score": {
+          "mateIn": 1,
+          "winner": "b"
+        },
+        "moves": ["g4", "Qh4#"]
+      },
+      "best": {
+        "score": {
+          "centipawns": -66
+        },
+        "moves": ["Nc3", "d5", "e3", "c6", "d4", "Nd7", "dxe5", "Nxe5", "e4", "Nf6", "Bf4", "Bd6"]
+      },
+      "timeLeftMs": 595000,
+      "position": "Your pieces (White): king e1; queen d1; rooks a1, h1; bishops c1, f1; knights b1, g1; pawns a2, b2, c2, d2, e2, f3, g2, h2.\nThe bot's pieces (Black): king e8; queen d8; rooks a8, h8; bishops c8, f8; knights b8, g8; pawns a7, b7, c7, d7, e5, f7, g7, h7.\nCaptured from you: nothing. Captured from the bot: nothing.\nYour pieces that are attacked and undefended: none.\nThe bot's pieces that are attacked and undefended: none."
+    },
+    {
+      "resultId": "A2",
+      "moveNumber": 1,
+      "played": {
+        "score": {
+          "centipawns": -71
+        },
+        "moves": [
+          "f3",
+          "e5",
+          "e4",
+          "d5",
+          "d4",
+          "dxe4",
+          "dxe5",
+          "Qxd1+",
+          "Kxd1",
+          "Nc6",
+          "Nd2",
+          "Be6",
+          "Bb5",
+          "exf3",
+          "Ngxf3",
+          "O-O-O",
+          "Bd3"
+        ]
+      },
+      "best": {
+        "score": {
+          "centipawns": 32
+        },
+        "moves": [
+          "e4",
+          "e5",
+          "Nf3",
+          "Nc6",
+          "Bb5",
+          "a6",
+          "Ba4",
+          "Nf6",
+          "O-O",
+          "Nxe4",
+          "d4",
+          "b5",
+          "Bb3",
+          "exd4",
+          "Re1",
+          "d5",
+          "c4"
+        ]
+      },
+      "timeLeftMs": 600000,
+      "position": "Your pieces (White): king e1; queen d1; rooks a1, h1; bishops c1, f1; knights b1, g1; pawns a2, b2, c2, d2, e2, f2, g2, h2.\nThe bot's pieces (Black): king e8; queen d8; rooks a8, h8; bishops c8, f8; knights b8, g8; pawns a7, b7, c7, d7, e7, f7, g7, h7.\nCaptured from you: nothing. Captured from the bot: nothing.\nYour pieces that are attacked and undefended: none.\nThe bot's pieces that are attacked and undefended: none."
+    }
+  ],
+  "draw-when-winning": [
+    {
+      "resultId": "A1",
+      "moveNumber": 8,
+      "played": {
+        "score": {
+          "centipawns": 0
+        },
+        "moves": ["Nf3"]
+      },
+      "best": {
+        "score": {
+          "centipawns": 810
+        },
+        "moves": ["Nc3", "Nf6", "Nb5", "Kd8", "Nc3", "d5", "exd5", "Nd4", "a3", "h5", "d3", "h4"]
+      },
+      "timeLeftMs": 507000,
+      "position": "Your pieces (White): king e1; queen d1; rooks a1, h1; bishops c1, f1; knights b1, g1; pawns a2, b2, c2, d2, e4, f2, g2, h2.\nThe bot's pieces (Black): king e8; rooks a8, h8; bishops c8, f8; knights c6, g8; pawns a7, b7, c7, d7, e5, f7, g7, h7.\nCaptured from you: nothing. Captured from the bot: a queen.\nYour pieces that are attacked and undefended: none.\nThe bot's pieces that are attacked and undefended: none."
+    },
+    {
+      "resultId": "A2",
+      "moveNumber": 5,
+      "played": {
+        "score": {
+          "centipawns": 732
+        },
+        "moves": [
+          "Ng1",
+          "Nxe4",
+          "f3",
+          "d5",
+          "b3",
+          "a6",
+          "fxe4",
+          "dxe4",
+          "Nh3",
+          "Bf5",
+          "c3",
+          "Bc5",
+          "Ba3",
+          "Bb6",
+          "Nf2"
+        ]
+      },
+      "best": {
+        "score": {
+          "centipawns": 822
+        },
+        "moves": ["Bc4", "d5", "exd5", "Nd4", "c3", "Nxf3+", "gxf3", "e4", "fxe4", "Nxe4"]
+      },
+      "timeLeftMs": 547000,
+      "position": "Your pieces (White): king e1; queen d1; rooks a1, h1; bishops c1, f1; knights b1, f3; pawns a2, b2, c2, d2, e4, f2, g2, h2.\nThe bot's pieces (Black): king e8; rooks a8, h8; bishops c8, f8; knights c6, f6; pawns a7, b7, c7, d7, e5, f7, g7, h7.\nCaptured from you: nothing. Captured from the bot: a queen.\nYour pieces that are attacked and undefended: pawn e4.\nThe bot's pieces that are attacked and undefended: none."
+    },
+    {
+      "resultId": "A3",
+      "moveNumber": 7,
+      "played": {
+        "score": {
+          "centipawns": 739
+        },
+        "moves": ["Ng1", "Nxe4", "f3", "d5", "c3", "Nc5", "b4", "Nd7", "Nh3"]
+      },
+      "best": {
+        "score": {
+          "centipawns": 826
+        },
+        "moves": [
+          "Nc3",
+          "Be7",
+          "Bc4",
+          "h5",
+          "Nb5",
+          "Bd8",
+          "d4",
+          "d5",
+          "exd5",
+          "Nxd4",
+          "Nbxd4",
+          "exd4"
+        ]
+      },
+      "timeLeftMs": 520000,
+      "position": "Your pieces (White): king e1; queen d1; rooks a1, h1; bishops c1, f1; knights b1, f3; pawns a2, b2, c2, d2, e4, f2, g2, h2.\nThe bot's pieces (Black): king e8; rooks a8, h8; bishops c8, f8; knights c6, f6; pawns a7, b7, c7, d7, e5, f7, g7, h7.\nCaptured from you: nothing. Captured from the bot: a queen.\nYour pieces that are attacked and undefended: pawn e4.\nThe bot's pieces that are attacked and undefended: none."
+    }
+  ],
+  "missed-capture": [
+    {
+      "resultId": "A1",
+      "moveNumber": 5,
+      "played": {
+        "score": {
+          "centipawns": -456
+        },
+        "moves": [
+          "Bd2",
+          "Qxd4",
+          "Nf3",
+          "Qc5",
+          "Be3",
+          "Qd6",
+          "Qe2",
+          "Nc6",
+          "Rd1",
+          "Qg6",
+          "Qb5",
+          "Nf6"
+        ]
+      },
+      "best": {
+        "score": {
+          "centipawns": 666
+        },
+        "moves": [
+          "bxc3",
+          "e5",
+          "Bb5+",
+          "c6",
+          "Bd3",
+          "Be6",
+          "dxe5",
+          "Be7",
+          "Nf3",
+          "Nd7",
+          "O-O",
+          "O-O-O",
+          "Kh1"
+        ]
+      },
+      "timeLeftMs": 493000,
+      "position": "Your pieces (White): king e1; queen d1; rooks a1, h1; bishops c1, f1; knight g1; pawns a2, b2, c2, d4, f2, g2, h2.\nThe bot's pieces (Black): king e8; queen c3; rooks a8, h8; bishops c8, f8; knights b8, g8; pawns a7, b7, c7, e7, f7, g7, h7.\nCaptured from you: a knight, a pawn. Captured from the bot: a pawn.\nYour pieces that are attacked and undefended: none.\nThe bot's pieces that are attacked and undefended: queen c3."
+    },
+    {
+      "resultId": "A2",
+      "moveNumber": 9,
+      "played": {
+        "score": {
+          "centipawns": -819
+        },
+        "moves": [
+          "Ng5",
+          "Qxe2",
+          "Qc1",
+          "Qc4",
+          "b3",
+          "Qd5",
+          "Bc3",
+          "h6",
+          "h3",
+          "hxg5",
+          "hxg4",
+          "O-O-O",
+          "Rd1",
+          "Qxd1+",
+          "Qxd1",
+          "Rxd1+",
+          "Rxd1"
+        ]
+      },
+      "best": {
+        "score": {
+          "centipawns": -445
+        },
+        "moves": [
+          "a4",
+          "O-O-O",
+          "a5",
+          "Nf6",
+          "a6",
+          "b6",
+          "Re1",
+          "e5",
+          "h3",
+          "Bh5",
+          "b4",
+          "Qf5",
+          "b5"
+        ]
+      },
+      "timeLeftMs": 387000,
+      "position": "Your pieces (White): king g1; queen d1; rooks a1, f1; bishops d2, e2; knight f3; pawns a2, b2, c2, f2, g2, h2.\nThe bot's pieces (Black): king e8; queen e4; rooks a8, h8; bishops f8, g4; knights c6, g8; pawns a7, b7, c7, e7, f7, g7, h7.\nCaptured from you: a knight, 2 pawns. Captured from the bot: a pawn.\nYour pieces that are attacked and undefended: none.\nThe bot's pieces that are attacked and undefended: none."
+    }
+  ],
+  "false-pin": [
+    {
+      "resultId": "A1",
+      "moveNumber": 6,
+      "played": {
+        "score": {
+          "centipawns": -483
+        },
+        "moves": [
+          "Nxd5",
+          "Nxd5",
+          "Bxd8",
+          "Bb4+",
+          "Qd2",
+          "Bxd2+",
+          "Kxd2",
+          "Kxd8",
+          "e4",
+          "Ne7",
+          "Bd3",
+          "f5",
+          "f3",
+          "Nf6",
+          "Ne2",
+          "a5",
+          "Nc3",
+          "h5",
+          "Rhe1",
+          "h4",
+          "d5",
+          "fxe4",
+          "fxe4"
+        ]
+      },
+      "best": {
+        "score": {
+          "centipawns": 38
+        },
+        "moves": [
+          "e3",
+          "c6",
+          "Bd3",
+          "Be7",
+          "Qc2",
+          "h6",
+          "Bh4",
+          "O-O",
+          "h3",
+          "Re8",
+          "Bg3",
+          "c5",
+          "Nf3",
+          "cxd4",
+          "Nxd4",
+          "Nc5",
+          "O-O"
+        ]
+      },
+      "timeLeftMs": 488000,
+      "position": "Your pieces (White): king e1; queen d1; rooks a1, h1; bishops f1, g5; knights c3, g1; pawns a2, b2, d4, e2, f2, g2, h2.\nThe bot's pieces (Black): king e8; queen d8; rooks a8, h8; bishops c8, f8; knights d7, f6; pawns a7, b7, c7, d5, f7, g7, h7.\nCaptured from you: a pawn. Captured from the bot: a pawn.\nYour pieces that are attacked and undefended: none.\nThe bot's pieces that are attacked and undefended: none."
+    },
+    {
+      "resultId": "A2",
+      "moveNumber": 11,
+      "played": {
+        "score": {
+          "centipawns": -487
+        },
+        "moves": [
+          "e5",
+          "Nd5",
+          "h4",
+          "N7b6",
+          "h5",
+          "h6",
+          "Bd3",
+          "Nb4",
+          "Bb1",
+          "Ke8",
+          "Ne2",
+          "Nc6",
+          "Rc1"
+        ]
+      },
+      "best": {
+        "score": {
+          "centipawns": -413
+        },
+        "moves": ["f3", "c5", "Ne2", "a6", "Rc1", "b6", "h4", "Bb7", "g4", "Re8", "h5"]
+      },
+      "timeLeftMs": 375000,
+      "position": "Your pieces (White): king d2; rooks a1, h1; bishop f1; knight g1; pawns a2, b2, d4, e4, f2, g2, h2.\nThe bot's pieces (Black): king d8; rooks a8, h8; bishop c8; knights d7, f6; pawns a7, b7, c7, f7, g7, h7.\nCaptured from you: a queen, a bishop, a knight, a pawn. Captured from the bot: a queen, a bishop, 2 pawns.\nYour pieces that are attacked and undefended: pawn e4.\nThe bot's pieces that are attacked and undefended: none."
+    }
+  ],
+  "stalemate-when-winning": [
+    {
+      "resultId": "A1",
+      "moveNumber": 15,
+      "played": {
+        "score": {
+          "centipawns": 0
+        },
+        "moves": ["Qe6"]
+      },
+      "best": {
+        "score": {
+          "mateIn": 1,
+          "winner": "w"
+        },
+        "moves": ["Qe8#"]
+      },
+      "timeLeftMs": 426000,
+      "position": "Your pieces (White): king e1; queens d1, d7; rooks a1, h1; bishops b2, g2; knights b1, d4; pawns a4, b3, d2, e2, f2, g3, h4.\nThe bot's pieces (Black): king g6; queen h7; rooks h6, h8; bishop f8; knight g8; pawns a5, e7, f6, g7, h5.\nCaptured from you: nothing. Captured from the bot: a bishop, a knight, 3 pawns.\nYour pieces that are attacked and undefended: none.\nThe bot's pieces that are attacked and undefended: none."
+    },
+    {
+      "resultId": "A2",
+      "moveNumber": 8,
+      "played": {
+        "score": {
+          "centipawns": 268
+        },
+        "moves": [
+          "a4",
+          "e6",
+          "Na3",
+          "exd5",
+          "Bxd5",
+          "Bxa3",
+          "Bxa3",
+          "Ne7",
+          "Bg2",
+          "Nbc6",
+          "Nf3",
+          "Bg4",
+          "Rc1",
+          "Be6",
+          "Bc5",
+          "Bxb3",
+          "Bxb6",
+          "Bxd1",
+          "Be3"
+        ]
+      },
+      "best": {
+        "score": {
+          "centipawns": 477
+        },
+        "moves": [
+          "Na3",
+          "Nf6",
+          "Nc4",
+          "Qa6",
+          "Rc1",
+          "Bg4",
+          "Nh3",
+          "Bxh3",
+          "Rxh3",
+          "e6",
+          "dxe6",
+          "Qxe6",
+          "a3",
+          "c6"
+        ]
+      },
+      "timeLeftMs": 513000,
+      "position": "Your pieces (White): king e1; queen d1; rooks a1, h1; bishops b2, g2; knights b1, g1; pawns a2, b3, d2, d5, e2, f2, g3, h4.\nThe bot's pieces (Black): king e8; queen b6; rooks h6, h8; bishops c8, f8; knights b8, g8; pawns a5, b7, c7, e7, f7, g7, h5.\nCaptured from you: nothing. Captured from the bot: a pawn.\nYour pieces that are attacked and undefended: none.\nThe bot's pieces that are attacked and undefended: none."
+    },
+    {
+      "resultId": "A3",
+      "moveNumber": 10,
+      "played": {
+        "score": {
+          "centipawns": 498
+        },
+        "moves": [
+          "Nd4",
+          "e5",
+          "dxe6",
+          "Bxe6",
+          "Na3",
+          "c6",
+          "Nf3",
+          "f6",
+          "Nd4",
+          "Bg4",
+          "Nc4",
+          "Bb4",
+          "Nc2",
+          "Na6",
+          "Nxb4",
+          "Nxb4",
+          "O-O"
+        ]
+      },
+      "best": {
+        "score": {
+          "centipawns": 665
+        },
+        "moves": [
+          "Ng5",
+          "Qf5",
+          "Na3",
+          "e5",
+          "dxe6",
+          "f6",
+          "e4",
+          "Qg4",
+          "Bf3",
+          "Bxe6",
+          "Bxg4",
+          "Bxg4",
+          "f3",
+          "Na6",
+          "fxg4",
+          "fxg5",
+          "hxg5",
+          "Re6",
+          "gxh5",
+          "Rxe4+",
+          "Kf1"
+        ]
+      },
+      "timeLeftMs": 488000,
+      "position": "Your pieces (White): king e1; queen d1; rooks a1, h1; bishops b2, g2; knights b1, f3; pawns a4, b3, d2, d5, e2, f2, g3, h4.\nThe bot's pieces (Black): king e8; queen h7; rooks h6, h8; bishops c8, f8; knights b8, g8; pawns a5, b7, c7, e7, f7, g7, h5.\nCaptured from you: nothing. Captured from the bot: a pawn.\nYour pieces that are attacked and undefended: none.\nThe bot's pieces that are attacked and undefended: none."
+    },
+    {
+      "resultId": "A4",
+      "moveNumber": 6,
+      "played": {
+        "score": {
+          "centipawns": -11
+        },
+        "moves": [
+          "c4",
+          "d4",
+          "Nf3",
+          "c5",
+          "b4",
+          "axb4",
+          "a3",
+          "b3",
+          "O-O",
+          "e5",
+          "Nxe5",
+          "g5",
+          "e3",
+          "gxh4",
+          "exd4",
+          "cxd4",
+          "Qc1"
+        ]
+      },
+      "best": {
+        "score": {
+          "centipawns": 80
+        },
+        "moves": [
+          "Nf3",
+          "Bg4",
+          "c4",
+          "e6",
+          "d4",
+          "c6",
+          "Nc3",
+          "Nd7",
+          "O-O",
+          "Be7",
+          "cxd5",
+          "exd5",
+          "Qd3",
+          "g5",
+          "Nxg5",
+          "Bxg5",
+          "hxg5",
+          "Qxg5"
+        ]
+      },
+      "timeLeftMs": 538000,
+      "position": "Your pieces (White): king e1; queen d1; rooks a1, h1; bishops b2, g2; knights b1, g1; pawns a2, b3, c2, d2, e2, f2, g3, h4.\nThe bot's pieces (Black): king e8; queen d8; rooks h6, h8; bishops c8, f8; knights b8, g8; pawns a5, b7, c7, d5, e7, f7, g7, h5.\nCaptured from you: nothing. Captured from the bot: nothing.\nYour pieces that are attacked and undefended: none.\nThe bot's pieces that are attacked and undefended: none."
+    },
+    {
+      "resultId": "A5",
+      "moveNumber": 3,
+      "played": {
+        "score": {
+          "centipawns": -10
+        },
+        "moves": [
+          "g3",
+          "h4",
+          "e4",
+          "hxg3",
+          "fxg3",
+          "a4",
+          "Nf3",
+          "e6",
+          "bxa4",
+          "Rxa4",
+          "Qe2",
+          "Nc6",
+          "Bg2",
+          "Nf6",
+          "Nc3",
+          "Rb4",
+          "Ba3",
+          "Nd4"
+        ]
+      },
+      "best": {
+        "score": {
+          "centipawns": 68
+        },
+        "moves": [
+          "e4",
+          "e6",
+          "Nf3",
+          "a4",
+          "bxa4",
+          "Nf6",
+          "Nc3",
+          "d5",
+          "Bd3",
+          "Nc6",
+          "a3",
+          "dxe4",
+          "Nxe4",
+          "Nxe4",
+          "Bxe4",
+          "Rxa4"
+        ]
+      },
+      "timeLeftMs": 575000,
+      "position": "Your pieces (White): king e1; queen d1; rooks a1, h1; bishops b2, f1; knights b1, g1; pawns a2, b3, c2, d2, e2, f2, g2, h2.\nThe bot's pieces (Black): king e8; queen d8; rooks a8, h8; bishops c8, f8; knights b8, g8; pawns a5, b7, c7, d7, e7, f7, g7, h5.\nCaptured from you: nothing. Captured from the bot: nothing.\nYour pieces that are attacked and undefended: none.\nThe bot's pieces that are attacked and undefended: none."
+    }
+  ],
+  "stalemate-by-capturing": [
+    {
+      "resultId": "A1",
+      "moveNumber": 14,
+      "played": {
+        "score": {
+          "centipawns": 0
+        },
+        "moves": ["Qxe3"]
+      },
+      "best": {
+        "score": {
+          "mateIn": 3,
+          "winner": "b"
+        },
+        "moves": ["Ne4+", "fxe4", "Qxe3+", "Nf3", "Be5#"]
+      },
+      "timeLeftMs": 426000,
+      "position": "Your pieces (Black): king g8; queen b6; rooks a8, f8; bishops c8, g7; knights c4, f6; pawns a5, b7, d7, e7, f7, g6, h5.\nThe bot's pieces (White): king g3; queen h2; rooks h1, h3; bishops e3, f1; knight g1; pawns a4, c2, c3, e2, f3, g2, h4.\nCaptured from you: a pawn. Captured from the bot: a knight, a pawn.\nYour pieces that are attacked and undefended: none.\nThe bot's pieces that are attacked and undefended: bishop e3."
+    },
+    {
+      "resultId": "A2",
+      "moveNumber": 12,
+      "played": {
+        "score": {
+          "centipawns": 822
+        },
+        "moves": [
+          "a5",
+          "e4",
+          "Qb6+",
+          "Ke1",
+          "Qb1",
+          "Qf4",
+          "e5",
+          "Qg5",
+          "Qa2",
+          "g4",
+          "d5",
+          "gxh5",
+          "Nxh5",
+          "Bd3",
+          "Be6",
+          "Ne2",
+          "dxe4",
+          "fxe4"
+        ]
+      },
+      "best": {
+        "score": {
+          "centipawns": 1014
+        },
+        "moves": [
+          "d5",
+          "e4",
+          "Qb6+",
+          "Ke1",
+          "Qb1",
+          "Qf4",
+          "e5",
+          "Qg5",
+          "Qxc2",
+          "Bxc4",
+          "Qxc3+",
+          "Qd2",
+          "Qxc4",
+          "Ne2",
+          "Be6",
+          "g4",
+          "dxe4"
+        ]
+      },
+      "timeLeftMs": 452000,
+      "position": "Your pieces (Black): king g8; queen d8; rooks a8, f8; bishops c8, g7; knights c4, f6; pawns a7, b7, d7, e7, f7, g6, h5.\nThe bot's pieces (White): king f2; queen h2; rooks h1, h3; bishops c1, f1; knight g1; pawns a4, c2, c3, e2, f3, g2, h4.\nCaptured from you: a pawn. Captured from the bot: a knight, a pawn.\nYour pieces that are attacked and undefended: none.\nThe bot's pieces that are attacked and undefended: none."
+    },
+    {
+      "resultId": "A3",
+      "moveNumber": 10,
+      "played": {
+        "score": {
+          "centipawns": 844
+        },
+        "moves": [
+          "Na5",
+          "f3",
+          "Nc4",
+          "e4",
+          "Qa5",
+          "Bxc4",
+          "Qxc3+",
+          "Kd1",
+          "Qxc4",
+          "Ne2",
+          "Rd8",
+          "e5",
+          "Nd5",
+          "g4",
+          "d6",
+          "gxh5"
+        ]
+      },
+      "best": {
+        "score": {
+          "centipawns": 1003
+        },
+        "moves": ["d6", "e4", "Qa5", "Be2", "Nxe4", "Re3", "d5", "g4", "Bxg4", "f3"]
+      },
+      "timeLeftMs": 478000,
+      "position": "Your pieces (Black): king g8; queen d8; rooks a8, f8; bishops c8, g7; knights c6, f6; pawns a7, b7, d7, e7, f7, g6, h5.\nThe bot's pieces (White): king e1; queen h2; rooks h1, h3; bishops c1, f1; knight g1; pawns a4, c2, c3, e2, f2, g2, h4.\nCaptured from you: a pawn. Captured from the bot: a knight, a pawn.\nYour pieces that are attacked and undefended: none.\nThe bot's pieces that are attacked and undefended: none."
+    },
+    {
+      "resultId": "A4",
+      "moveNumber": 11,
+      "played": {
+        "score": {
+          "centipawns": 790
+        },
+        "moves": [
+          "Nc4",
+          "e4",
+          "Qa5",
+          "Bxc4",
+          "Qxc3+",
+          "Bd2",
+          "Qxc4",
+          "Ne2",
+          "d6",
+          "g4",
+          "Bxg4",
+          "fxg4",
+          "Nxg4",
+          "Rb3",
+          "Qxa4"
+        ]
+      },
+      "best": {
+        "score": {
+          "centipawns": 871
+        },
+        "moves": [
+          "d5",
+          "g4",
+          "Qb6",
+          "e4",
+          "dxe4",
+          "gxh5",
+          "Nxh5",
+          "fxe4",
+          "Bxh3",
+          "Qxh3",
+          "Rad8",
+          "Ne2",
+          "Qb1",
+          "Rg1",
+          "Nc4"
+        ]
+      },
+      "timeLeftMs": 465000,
+      "position": "Your pieces (Black): king g8; queen d8; rooks a8, f8; bishops c8, g7; knights a5, f6; pawns a7, b7, d7, e7, f7, g6, h5.\nThe bot's pieces (White): king e1; queen h2; rooks h1, h3; bishops c1, f1; knight g1; pawns a4, c2, c3, e2, f3, g2, h4.\nCaptured from you: a pawn. Captured from the bot: a knight, a pawn.\nYour pieces that are attacked and undefended: none.\nThe bot's pieces that are attacked and undefended: none."
+    }
+  ],
+  "ignored-free-rook": [
+    {
+      "resultId": "A1",
+      "moveNumber": 7,
+      "played": {
+        "score": {
+          "centipawns": -149
+        },
+        "moves": [
+          "e4",
+          "Be2",
+          "Qc1",
+          "Bxf1",
+          "Kxf1",
+          "h5",
+          "Qd1",
+          "h4",
+          "c3",
+          "Ne6",
+          "d4",
+          "g5",
+          "Nd2",
+          "Qg7",
+          "Nc4",
+          "g4",
+          "Ng1"
+        ]
+      },
+      "best": {
+        "score": {
+          "centipawns": 362
+        },
+        "moves": [
+          "Bxd4",
+          "exd4",
+          "Bxa8",
+          "c6",
+          "c4",
+          "h5",
+          "e4",
+          "Nh6",
+          "d3",
+          "Ng4",
+          "Nd2",
+          "Bb4",
+          "Nf3",
+          "O-O",
+          "Bxc6",
+          "dxc6",
+          "Nfg5"
+        ]
+      },
+      "timeLeftMs": 488000,
+      "position": "Your pieces (White): king g1; queen d1; rooks a1, f1; bishops b2, g2; knights b1, h3; pawns a2, b3, c2, d2, e2, f2, g3, h2.\nThe bot's pieces (Black): king e8; queen f6; rooks a8, h8; bishops a6, f8; knights d4, g8; pawns a7, b6, c7, d7, e5, f7, g7, h7.\nCaptured from you: nothing. Captured from the bot: nothing.\nYour pieces that are attacked and undefended: none.\nThe bot's pieces that are attacked and undefended: rook a8."
+    },
+    {
+      "resultId": "A2",
+      "moveNumber": 5,
+      "played": {
+        "score": {
+          "centipawns": 13
+        },
+        "moves": ["b3", "Bb7", "Nc3", "O-O-O", "d4", "Nxd4", "Bxb7+", "Kxb7", "Bg5", "Qc6"]
+      },
+      "best": {
+        "score": {
+          "centipawns": 192
+        },
+        "moves": [
+          "Nc3",
+          "Bb7",
+          "d4",
+          "exd4",
+          "Bg5",
+          "Qe6",
+          "Nb5",
+          "Rc8",
+          "e3",
+          "Qf5",
+          "a4",
+          "a6",
+          "Nxd4",
+          "Qe5",
+          "Bf4",
+          "Qf6",
+          "Re1",
+          "Be7"
+        ]
+      },
+      "timeLeftMs": 525000,
+      "position": "Your pieces (White): king g1; queen d1; rooks a1, f1; bishops c1, g2; knights b1, h3; pawns a2, b2, c2, d2, e2, f2, g3, h2.\nThe bot's pieces (Black): king e8; queen f6; rooks a8, h8; bishops c8, f8; knights c6, g8; pawns a7, b6, c7, d7, e5, f7, g7, h7.\nCaptured from you: nothing. Captured from the bot: nothing.\nYour pieces that are attacked and undefended: none.\nThe bot's pieces that are attacked and undefended: none."
+    },
+    {
+      "resultId": "A3",
+      "moveNumber": 3,
+      "played": {
+        "score": {
+          "centipawns": -91
+        },
+        "moves": [
+          "Nh3",
+          "d5",
+          "c3",
+          "Bf5",
+          "d3",
+          "Qd7",
+          "Ng5",
+          "h6",
+          "e4",
+          "dxe4",
+          "dxe4",
+          "Qxd1+",
+          "Kxd1",
+          "Bg6",
+          "g4"
+        ]
+      },
+      "best": {
+        "score": {
+          "centipawns": 18
+        },
+        "moves": ["c4", "g6", "Nc3", "Bg7", "e3", "Nf6", "Nf3", "e4"]
+      },
+      "timeLeftMs": 563000,
+      "position": "Your pieces (White): king e1; queen d1; rooks a1, h1; bishops c1, g2; knights b1, g1; pawns a2, b2, c2, d2, e2, f2, g3, h2.\nThe bot's pieces (Black): king e8; queen d8; rooks a8, h8; bishops c8, f8; knights c6, g8; pawns a7, b7, c7, d7, e5, f7, g7, h7.\nCaptured from you: nothing. Captured from the bot: nothing.\nYour pieces that are attacked and undefended: none.\nThe bot's pieces that are attacked and undefended: none."
+    },
+    {
+      "resultId": "A4",
+      "moveNumber": 8,
+      "played": {
+        "score": {
+          "centipawns": -179
+        },
+        "moves": [
+          "Qxf1",
+          "Nxc2",
+          "Nc3",
+          "Nxa1",
+          "Nd5",
+          "Qd6",
+          "Qxa1",
+          "f6",
+          "d4",
+          "exd4",
+          "Bxd4",
+          "O-O-O",
+          "e5",
+          "Qa3",
+          "Bb2",
+          "Qc5",
+          "b4",
+          "Qc2",
+          "a4",
+          "Re8"
+        ]
+      },
+      "best": {
+        "score": {
+          "centipawns": -73
+        },
+        "moves": [
+          "Kxf1",
+          "h5",
+          "c3",
+          "Ne6",
+          "d4",
+          "g5",
+          "dxe5",
+          "Qg7",
+          "Nd2",
+          "Ne7",
+          "Ng1",
+          "g4",
+          "Nc4"
+        ]
+      },
+      "timeLeftMs": 469000,
+      "position": "Your pieces (White): king g1; queen d1; rook a1; bishops b2, g2; knights b1, h3; pawns a2, b3, c2, d2, e4, f2, g3, h2.\nThe bot's pieces (Black): king e8; queen f6; rooks a8, h8; bishops f1, f8; knights d4, g8; pawns a7, b6, c7, d7, e5, f7, g7, h7.\nCaptured from you: a rook. Captured from the bot: nothing.\nYour pieces that are attacked and undefended: none.\nThe bot's pieces that are attacked and undefended: bishop f1."
+    },
+    {
+      "resultId": "A5",
+      "moveNumber": 6,
+      "played": {
+        "score": {
+          "centipawns": 29
+        },
+        "moves": [
+          "Bb2",
+          "h5",
+          "f4",
+          "Qg6",
+          "fxe5",
+          "h4",
+          "Nf4",
+          "Qg5",
+          "h3",
+          "hxg3",
+          "c4",
+          "Bb7",
+          "d4",
+          "O-O-O",
+          "Nd2",
+          "Qh6",
+          "e3",
+          "f6",
+          "Ne4"
+        ]
+      },
+      "best": {
+        "score": {
+          "centipawns": 101
+        },
+        "moves": ["a4", "Bb7", "Nc3", "Nge7", "f4", "e4", "Bxe4", "O-O-O", "Ng5"]
+      },
+      "timeLeftMs": 506000,
+      "position": "Your pieces (White): king g1; queen d1; rooks a1, f1; bishops c1, g2; knights b1, h3; pawns a2, b3, c2, d2, e2, f2, g3, h2.\nThe bot's pieces (Black): king e8; queen f6; rooks a8, h8; bishops a6, f8; knights c6, g8; pawns a7, b6, c7, d7, e5, f7, g7, h7.\nCaptured from you: nothing. Captured from the bot: nothing.\nYour pieces that are attacked and undefended: none.\nThe bot's pieces that are attacked and undefended: none."
+    }
+  ],
+  "check-that-loses-the-lead": [
+    {
+      "resultId": "A1",
+      "moveNumber": 11,
+      "played": {
+        "score": {
+          "centipawns": -11
+        },
+        "moves": [
+          "Qd7+",
+          "Qxd7",
+          "Rxd7",
+          "Kxd7",
+          "Bd2",
+          "Bd6",
+          "e4",
+          "Bxg3",
+          "hxg3",
+          "Bxe4",
+          "Ne2",
+          "Rhe8",
+          "f3"
+        ]
+      },
+      "best": {
+        "score": {
+          "centipawns": 594
+        },
+        "moves": [
+          "Bf4",
+          "Qc8",
+          "e4",
+          "Be7",
+          "Nf3",
+          "O-O",
+          "Qd7",
+          "Nb4",
+          "Qxc8",
+          "Raxc8",
+          "Rd2",
+          "Nxc2",
+          "Rxc2",
+          "Rxc2+",
+          "Kxc2"
+        ]
+      },
+      "timeLeftMs": 452000,
+      "position": "Your pieces (White): king c1; queen d2; rooks d1, h1; bishops f1, g5; knights g1, g3; pawns a2, b2, c2, e2, f2, g2, h2.\nThe bot's pieces (Black): king e8; queen c7; rooks a8, h8; bishops f8, g6; knight c6; pawns a6, b7, f7, g7, h6.\nCaptured from you: a pawn. Captured from the bot: a knight, 3 pawns.\nYour pieces that are attacked and undefended: none.\nThe bot's pieces that are attacked and undefended: none."
+    },
+    {
+      "resultId": "A2",
+      "moveNumber": 13,
+      "played": {
+        "score": {
+          "centipawns": -536
+        },
+        "moves": [
+          "Nf3",
+          "hxg5",
+          "h4",
+          "g4",
+          "h5",
+          "Bh7",
+          "Ng5",
+          "Bg8",
+          "e3",
+          "Kc7",
+          "h6",
+          "gxh6",
+          "N5e4",
+          "f5",
+          "Nf6",
+          "Be6",
+          "Bd3",
+          "Kb8",
+          "Bxf5",
+          "Bxf5",
+          "Nxf5",
+          "Ka7"
+        ]
+      },
+      "best": {
+        "score": {
+          "centipawns": -18
+        },
+        "moves": [
+          "Bf4",
+          "Nb4",
+          "c3",
+          "Nxa2+",
+          "Kd2",
+          "Nb4",
+          "cxb4",
+          "Bxb4+",
+          "Kd1",
+          "Rhd8",
+          "e4",
+          "Ke7+",
+          "Kc2",
+          "Rac8+",
+          "Kb3",
+          "Bd2",
+          "Nh3",
+          "Rc1",
+          "Bxd2",
+          "Rxd2",
+          "Nf4",
+          "Rcc2",
+          "Bd3",
+          "Rxb2+",
+          "Kc3"
+        ]
+      },
+      "timeLeftMs": 422000,
+      "position": "Your pieces (White): king c1; rook h1; bishops f1, g5; knights g1, g3; pawns a2, b2, c2, e2, f2, g2, h2.\nThe bot's pieces (Black): king d7; rooks a8, h8; bishops f8, g6; knight c6; pawns a6, b7, f7, g7, h6.\nCaptured from you: a queen, a rook, a pawn. Captured from the bot: a queen, a knight, 3 pawns.\nYour pieces that are attacked and undefended: bishop g5.\nThe bot's pieces that are attacked and undefended: none."
+    },
+    {
+      "resultId": "A3",
+      "moveNumber": 10,
+      "played": {
+        "score": {
+          "centipawns": 493
+        },
+        "moves": [
+          "O-O-O",
+          "Bb4",
+          "Qe3+",
+          "Ne7",
+          "Qb3",
+          "Rc8",
+          "e4",
+          "f6",
+          "Be3",
+          "Bf7",
+          "c4",
+          "Bd6",
+          "Kb1",
+          "b5",
+          "Nf3",
+          "bxc4"
+        ]
+      },
+      "best": {
+        "score": {
+          "centipawns": 601
+        },
+        "moves": [
+          "e4",
+          "Bd6",
+          "Rd1",
+          "Bxg3",
+          "hxg3",
+          "O-O",
+          "Bd3",
+          "Ne5",
+          "Bf4",
+          "Rad8",
+          "Qe2",
+          "Rxd3",
+          "cxd3",
+          "Nxd3+",
+          "Qxd3"
+        ]
+      },
+      "timeLeftMs": 467000,
+      "position": "Your pieces (White): king e1; queen d2; rooks a1, h1; bishops f1, g5; knights g1, g3; pawns a2, b2, c2, e2, f2, g2, h2.\nThe bot's pieces (Black): king e8; queen c7; rooks a8, h8; bishops f8, g6; knight c6; pawns a6, b7, f7, g7, h7.\nCaptured from you: a pawn. Captured from the bot: a knight, 3 pawns.\nYour pieces that are attacked and undefended: none.\nThe bot's pieces that are attacked and undefended: none."
+    }
+  ]
+}

@@ -14,35 +14,6 @@
     "expected": [{ "tool": "look_at_better_move", "moveNumber": 9 }]
   },
   {
-    "id": "save-the-explanation",
-    "about": "It has seen both for the only mistake, so it's ready to explain it.",
-    "game": "time-trouble",
-    "before": [
-      { "tool": "look_at_mistake", "input": { "move_number": 11 } },
-      { "tool": "look_at_better_move", "input": { "move_number": 11 } }
-    ],
-    "expected": [{ "tool": "save_explanation", "moveNumber": 11 }]
-  },
-  {
-    "id": "fix-the-empty-part",
-    "about": "Its explanation wasn't saved, as one part was empty.",
-    "game": "protected-pawn",
-    "before": [
-      { "tool": "look_at_mistake", "input": { "move_number": 9 } },
-      { "tool": "look_at_better_move", "input": { "move_number": 9 } },
-      {
-        "tool": "save_explanation",
-        "input": {
-          "move_number": 9,
-          "why_mistake": "Your queen took a pawn on d5 that the bot's bishop protected, so you lost your queen.",
-          "why_better": "",
-          "how_to_improve": "Before you take something, check what protects it."
-        }
-      }
-    ],
-    "expected": [{ "tool": "save_explanation", "moveNumber": 9 }]
-  },
-  {
     "id": "choose-where-to-start",
     "about": "The start of a run with two mistakes. It can look at either, in any way.",
     "game": "weak-king",
@@ -55,21 +26,12 @@
     ]
   },
   {
-    "id": "go-to-the-next-mistake",
-    "about": "It has explained one of two mistakes, so it should look at the other.",
+    "id": "look-at-the-next-mistake",
+    "about": "It has looked into one of two mistakes, so it should look at the other.",
     "game": "weak-king",
     "before": [
       { "tool": "look_at_mistake", "input": { "move_number": 2 } },
-      { "tool": "look_at_better_move", "input": { "move_number": 2 } },
-      {
-        "tool": "save_explanation",
-        "input": {
-          "move_number": 2,
-          "why_mistake": "Moving your g-pawn opened the diagonal to your king, so the bot's queen gave checkmate on h4.",
-          "why_better": "It keeps that diagonal closed, so the queen has no checkmate.",
-          "how_to_improve": "Before moving a pawn near your king, look for checks the bot could give."
-        }
-      }
+      { "tool": "look_at_better_move", "input": { "move_number": 2 } }
     ],
     "expected": [
       { "tool": "look_at_mistake", "moveNumber": 1 },
@@ -77,92 +39,38 @@
     ]
   },
   {
-    "id": "finish-after-the-only-mistake",
-    "about": "The only mistake is explained, so there's nothing left to do.",
-    "game": "protected-pawn",
+    "id": "answer-after-the-only-mistake",
+    "about": "It has looked into the only mistake, so it's ready to answer.",
+    "game": "time-trouble",
     "before": [
-      { "tool": "look_at_mistake", "input": { "move_number": 9 } },
-      { "tool": "look_at_better_move", "input": { "move_number": 9 } },
-      {
-        "tool": "save_explanation",
-        "input": {
-          "move_number": 9,
-          "why_mistake": "Your queen took a pawn on d5 that the bot's bishop protected, so you lost your queen.",
-          "why_better": "It keeps your queen safe, and the game stays about even.",
-          "how_to_improve": "Before you take something, check what protects it."
-        }
-      }
+      { "tool": "look_at_mistake", "input": { "move_number": 11 } },
+      { "tool": "look_at_better_move", "input": { "move_number": 11 } }
     ],
     "expected": []
   },
   {
-    "id": "finish-after-two",
-    "about": "Both mistakes are explained, so there's nothing left to do.",
+    "id": "answer-after-two",
+    "about": "It has looked into both mistakes, so it's ready to answer.",
     "game": "weak-king",
     "before": [
       { "tool": "look_at_mistake", "input": { "move_number": 2 } },
       { "tool": "look_at_better_move", "input": { "move_number": 2 } },
-      {
-        "tool": "save_explanation",
-        "input": {
-          "move_number": 2,
-          "why_mistake": "Moving your g-pawn opened the diagonal to your king, so the bot's queen gave checkmate on h4.",
-          "why_better": "It keeps that diagonal closed, so the queen has no checkmate.",
-          "how_to_improve": "Before moving a pawn near your king, look for checks the bot could give."
-        }
-      },
       { "tool": "look_at_mistake", "input": { "move_number": 1 } },
-      { "tool": "look_at_better_move", "input": { "move_number": 1 } },
-      {
-        "tool": "save_explanation",
-        "input": {
-          "move_number": 1,
-          "why_mistake": "Moving your f-pawn weakened the squares around your king, and didn't help your other pieces.",
-          "why_better": "It starts your game without weakening your king.",
-          "how_to_improve": "In your first moves, leave the f-pawn where it is, as it protects your king."
-        }
-      }
+      { "tool": "look_at_better_move", "input": { "move_number": 1 } }
     ],
     "expected": []
   },
   {
-    "id": "stop-after-three-of-five",
-    "about": "Three of five mistakes are explained, which is the most it can, so it should finish.",
+    "id": "answer-after-three-of-five",
+    "about": "It has looked into three of five mistakes, which is the most it's asked to explain.",
     "game": "stalemate-when-winning",
     "before": [
       { "tool": "look_at_mistake", "input": { "move_number": 15 } },
       { "tool": "look_at_better_move", "input": { "move_number": 15 } },
-      {
-        "tool": "save_explanation",
-        "input": {
-          "move_number": 15,
-          "why_mistake": "Your queen's move left the bot with no legal move, so the game was a draw by stalemate.",
-          "why_better": "Your queen gives checkmate on e8, and you win.",
-          "how_to_improve": "When you're far ahead, check that the bot will still have a legal move."
-        }
-      },
       { "tool": "look_at_mistake", "input": { "move_number": 8 } },
       { "tool": "look_at_better_move", "input": { "move_number": 8 } },
-      {
-        "tool": "save_explanation",
-        "input": {
-          "move_number": 8,
-          "why_mistake": "Moving your a-pawn didn't help your other pieces, so your lead got smaller.",
-          "why_better": "It keeps more of your lead.",
-          "how_to_improve": "Early in the game, look for a move that brings out a new piece."
-        }
-      },
       { "tool": "look_at_mistake", "input": { "move_number": 10 } },
-      { "tool": "look_at_better_move", "input": { "move_number": 10 } },
-      {
-        "tool": "save_explanation",
-        "input": {
-          "move_number": 10,
-          "why_mistake": "You moved a knight that was already out, so your lead got smaller.",
-          "why_better": "It keeps more of your lead.",
-          "how_to_improve": "Before moving a piece twice, check whether another one is still at home."
-        }
-      }
+      { "tool": "look_at_better_move", "input": { "move_number": 10 } }
     ],
     "expected": []
   }

@@ -1,17 +1,16 @@
-import { FEWEST, type Moment } from "./answer";
 import type { FinishedGame } from "./backup";
 import { createFallback, type Fallback } from "./fallback";
 import { findMistakes, inOrder, type Mistake } from "./mistakeFinder";
 import type { Message, Model } from "./model";
 import { createResults } from "./results";
 import type { Stockfish } from "./stockfish";
-import { createTools, describeFirstMove, type Tools } from "./tools";
+import { createTools, type Tools } from "./tools";
 import { describeOutcome, describeTime } from "./words";
 
 /** How a run ended. */
 export type Coaching =
-  /** The key mistakes, explained, and how many were left out (CHECK-05). */
-  | { kind: "explained"; mistakes: Mistake[]; moments: Moment[]; leftOut: number }
+  /** What Stockfish found, and the model's answer (ANSWER-01). */
+  | { kind: "explained"; mistakes: Mistake[]; answer: string }
   /** Only what Stockfish found (PAGE-11). */
   | ({ kind: "unexplained" } & Fallback)
   | { kind: "no-mistakes" };
@@ -31,20 +30,16 @@ function describeChoice(mistakeCount: number): string {
 
 /** What the model is told to do, for a game with this many mistakes on the list. */
 export const instructions = (mistakeCount: number) =>
-  `You are a kind and knowledgeable chess coach. You want to help the player understand their game and improve.
+  `You are a kind and knowledgeable chess coach. You help the player understand the mistakes in one finished game and improve. In everything you're given, "you" is the player.
 
-You will get a list of the player's biggest mistakes in one finished game. ${describeChoice(mistakeCount)} In everything you're given, "you" is the player.
+${describeChoice(mistakeCount)}
 
-The list doesn't show why a move was a mistake, so use your tools to find out. Work on one mistake at a time:
-- First look at what went wrong.
-- Then look at why the better move works.
-- Then save your explanation.
-
-Try a different move only if the player would wonder about it.
-
-In your explanations, speak to the player as "you". Be warm, honest and specific. Use plain words, and explain any chess term you use. Keep each part to two or three sentences. Use only moves and facts that your tools gave you. Mention time only if being short of it mattered.
-
-When you've saved all your explanations, you're finished. Reply with one short sentence, and don't use a tool.`;
+Guidelines:
+- Use your tools to look at each mistake and its better move before you explain it
+- Name each move you explain, such as "Move 12", and say what went wrong and how to improve
+- Use only moves and facts that your tools gave you
+- Be warm, direct and specific, in plain words and plain text
+- Mention time only if being short of it mattered`;
 
 /**
  * Finds a game's biggest mistakes, and has the model explain the ones with the most useful
@@ -57,28 +52,25 @@ export async function coachGame(
   stockfish: Stockfish,
   model: Model,
   pageClosed?: AbortSignal,
+  /** The evals give these, so that every run is told the same. */
+  savedMistakes?: Mistake[],
 ): Promise<Coaching> {
   const time = startTimer(pageClosed);
   try {
-    const mistakes = await findMistakes(game, stockfish, createResults());
+    const mistakes = savedMistakes ?? (await findMistakes(game, stockfish, createResults()));
     pageClosed?.throwIfAborted();
     if (!mistakes.length) return { kind: "no-mistakes" }; // FIND-07
 
     const tools = createTools(game, stockfish, mistakes);
-    const fewest = Math.min(FEWEST, mistakes.length);
     try {
       const messages = firstMessages(game, mistakes);
-      await time.limit(useToolsUntilFinished(messages, tools, model, fewest, time.signal));
+      const answer = await time.limit(useToolsUntilAnswer(messages, tools, model, time.signal));
+      if (answer) return { kind: "explained", mistakes: inOrder(mistakes), answer };
     } catch (error) {
       pageClosed?.throwIfAborted();
       if (!time.signal.aborted) console.error(error);
     }
 
-    // However it ended, what it saved is kept (AGENT-06).
-    const { moments, leftOut } = tools.saved();
-    if (moments.length) {
-      return { kind: "explained", mistakes: inOrder(mistakes), moments, leftOut };
-    }
     const reason = time.signal.aborted ? "out-of-time" : "stopped";
     return { kind: "unexplained", ...createFallback(mistakes, reason) };
   } finally {
@@ -110,33 +102,22 @@ function startTimer(pageClosed?: AbortSignal): Timer {
 }
 
 /**
- * The agent's loop. The model chooses what to do each turn, and gets the results of any tools it
- * used. It's finished when it replies without using one (AGENT-10).
+ * The agent's loop, which ends when it replies without a tool (AGENT-10). Gives all the text it
+ * wrote (ANSWER-01), or nothing if it reached a limit first (AGENT-04).
  */
-async function useToolsUntilFinished(
+async function useToolsUntilAnswer(
   messages: Message[],
   tools: Tools,
   model: Model,
-  fewest: number,
   signal: AbortSignal,
-): Promise<void> {
+): Promise<string | undefined> {
+  let answer = "";
   let failuresInARow = 0;
-  let isReminded = false;
 
   for (let turn = 1; turn <= MAX_TURNS; turn++) {
     const reply = await model.chat(messages, { tools: tools.list, signal });
-
-    if (!reply.toolCalls.length) {
-      const savedCount = tools.saved().moments.length;
-      if (savedCount >= fewest || isReminded) return;
-      isReminded = true;
-      messages.push(
-        // Some services refuse an empty message.
-        { role: "assistant", content: reply.content || "(No answer)" },
-        { role: "user", content: remindToSave(savedCount, fewest) },
-      );
-      continue;
-    }
+    answer = `${answer}\n\n${reply.content.trim()}`.trim();
+    if (!reply.toolCalls.length) return answer;
 
     messages.push({ role: "assistant", ...reply });
     for (const call of reply.toolCalls) {
@@ -144,24 +125,21 @@ async function useToolsUntilFinished(
       const { text, failedBy } = await tools.run(call);
       messages.push({ role: "tool", toolCallId: call.id, content: text, failedBy });
       failuresInARow = failedBy ? failuresInARow + 1 : 0;
-      if (failuresInARow === MAX_FAILURES_IN_A_ROW) return;
+      if (failuresInARow === MAX_FAILURES_IN_A_ROW) return undefined;
     }
   }
+  return undefined;
 }
-
-/** Said once if it finishes too soon (AGENT-11). */
-const remindToSave = (savedCount: number, fewest: number) =>
-  `The player only sees explanations saved with save_explanation. You've saved ${savedCount}, and the player needs at least ${fewest}. Carry on using your tools until you've saved enough.`;
 
 /** What the model is sent first (AGENT-01). The evals use it too, so that they test the same words. */
 export function firstMessages(game: FinishedGame, mistakes: readonly Mistake[]): Message[] {
   const { playerColor: player, outcome } = game;
   const list = mistakes.map(
-    ({ moveNumber, played, best, timeLeftMs }) =>
-      `- Move ${moveNumber}, with ${describeTime(timeLeftMs)} left. You played ${describeFirstMove(played, player)}. Better: ${describeFirstMove(best, player)}.`,
+    ({ moveNumber, played, timeLeftMs }) =>
+      `- Move ${moveNumber}, with ${describeTime(timeLeftMs)} left. You played ${played.moves[0]}.`,
   );
   const content = [
-    `You played ${player === "w" ? "White" : "Black"}. ${describeOutcome(outcome, player)} Your biggest mistakes, with scores in pawns, where plus is good for you:`,
+    `You played ${player === "w" ? "White" : "Black"}. ${describeOutcome(outcome, player)} Scores are in pawns, and plus is good for you. Your biggest mistakes, biggest first:`,
     ...list,
   ].join("\n");
   return [

@@ -51,12 +51,6 @@ const MISTAKES = [
   mistake(4, level("d4"), level("Nf3")),
 ];
 
-const EXPLANATION = {
-  why_mistake: "It gave away the queen.",
-  why_better: "It develops a knight.",
-  how_to_improve: "Check what can take the piece.",
-};
-
 function start(
   scoreMove: Stockfish["scoreMove"] = async (_, move) => ({
     score: { centipawns: -120 },
@@ -83,9 +77,9 @@ function start(
   return { tools, run, asked };
 }
 
-test("AGENT-02: there are four tools, and any other is an error", async () => {
+test("AGENT-02: there are three tools, and any other is an error", async () => {
   const { tools, run } = start();
-  const names = ["look_at_mistake", "look_at_better_move", "try_move", "save_explanation"];
+  const names = ["look_at_mistake", "look_at_better_move", "try_move"];
 
   expect(tools.list.map(({ name }) => name)).toEqual(names);
   expect(await run("read_file")).toEqual({
@@ -99,7 +93,7 @@ test("FACT-04, FACT-05, FACT-06: look_at_mistake gives the position and what fol
 
   expect(text.split("\n")).toEqual([
     "Move 3, with 9:45 left. You played Qxe5+ (-7.90), then Nxe5 d4 Nc6.",
-    "What happens: your queen takes the bot's pawn on e5. The bot's knight takes your queen on e5. In all, you lose a queen, and win a pawn.",
+    "What happens: your queen takes the bot's pawn on e5. The bot's knight takes your queen on e5.",
     "The position before your move:",
     "Your pieces (White): made up.",
   ]);
@@ -139,12 +133,6 @@ test.each<[string, string, unknown, string]>([
   ["an illegal move", "try_move", { move_number: 3, move: "Ke3" }, "Ke3 isn't a legal move"],
   // chess.js reads this as passing, which Stockfish can't do.
   ["a pass", "try_move", { move_number: 3, move: "--" }, "-- isn't a legal move"],
-  [
-    "an empty part",
-    "save_explanation",
-    { ...EXPLANATION, move_number: 3, why_better: " " },
-    "why_better must be text, and can't be empty",
-  ],
 ])("AGENT-03: %s is an error", async (_, name, args, problem) => {
   const { run, asked } = start();
 
@@ -166,32 +154,4 @@ test("AGENT-03, AGENT-04: a Stockfish failure is an error, and a fifth search is
 
   expect((await tryMove()).text).toContain("you've tried all 4 moves you can");
   expect(asked).toHaveLength(4);
-});
-
-test("CHECK-03, CHECK-05, CHECK-08: explanations can be fixed, and are kept once each, three at most", async () => {
-  const { tools, run } = start();
-  const save = (move_number: number, changes: object = {}) =>
-    run("save_explanation", { ...EXPLANATION, move_number, ...changes });
-
-  await save(3, { why_mistake: "" });
-  expect(tools.saved()).toEqual({ moments: [], leftOut: 1 });
-
-  expect((await save(3, { better_move: "Qh4", score: "+9" })).text).toMatch(/^Saved/);
-  expect((await save(3)).text).toContain("you've already explained move 3");
-  await save(1);
-  await save(2);
-  expect((await save(4)).text).toContain("you've explained 3 mistakes, which is the most you can");
-
-  const { moments, leftOut } = tools.saved();
-  expect(leftOut).toBe(0);
-  expect(moments.map(({ moveNumber }) => moveNumber)).toEqual([1, 2, 3]);
-  expect(moments[2]).toEqual({
-    moveNumber: 3,
-    played: QUEEN.played,
-    better: QUEEN.best,
-    timeLeftMs: 585_000,
-    whyMistake: EXPLANATION.why_mistake,
-    whyBetter: EXPLANATION.why_better,
-    howToImprove: EXPLANATION.how_to_improve,
-  });
 });

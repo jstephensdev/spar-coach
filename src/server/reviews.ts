@@ -1,6 +1,5 @@
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import type { Moment } from "../core/answer";
 import type { Mistake } from "../core/mistakeFinder";
 import type { Line } from "../core/stockfish";
 
@@ -11,8 +10,8 @@ export type SavedReview = {
   reviewedAt: number;
   /** In the order they were played. */
   mistakes: Mistake[];
-  /** The mistakes that matter most, explained by the AI model with this name. */
-  explained?: { model: string; moments: Moment[]; leftOut: number };
+  /** What the AI model with this name wrote. */
+  explained?: { model: string; answer: string };
   /** Why there are no explanations, in words for the player, if a model was asked (PAGE-12). */
   problem?: string;
 };
@@ -59,35 +58,23 @@ function isReview(value: unknown): value is SavedReview {
   return (
     typeof review?.reviewedAt === "number" &&
     Array.isArray(review.mistakes) &&
-    review.mistakes.every((mistake: Mistake | null) => isMistake(mistake, mistake?.best)) &&
+    review.mistakes.every((mistake: Mistake | null) => isMistake(mistake)) &&
     (review.problem === undefined || typeof review.problem === "string") &&
     (review.explained === undefined || isExplained(review.explained))
   );
 }
 
 function isExplained(explained: SavedReview["explained"] | null): boolean {
-  return (
-    typeof explained?.model === "string" &&
-    typeof explained.leftOut === "number" &&
-    Array.isArray(explained.moments) &&
-    explained.moments.length > 0 &&
-    explained.moments.every(
-      (moment: Moment | null) =>
-        isMistake(moment, moment?.better) &&
-        [moment?.whyMistake, moment?.whyBetter, moment?.howToImprove].every(
-          (part) => typeof part === "string",
-        ),
-    )
-  );
+  return typeof explained?.model === "string" && typeof explained.answer === "string";
 }
 
-/** Whether it has what's shown of every mistake, explained or not. */
-function isMistake(mistake: Mistake | Moment | null, better: Line | undefined): boolean {
+/** Whether it has what's shown of every mistake. */
+function isMistake(mistake: Mistake | null): boolean {
   return (
     Number.isInteger(mistake?.moveNumber) &&
     typeof mistake?.timeLeftMs === "number" &&
     isLine(mistake.played) &&
-    isLine(better)
+    isLine(mistake.best)
   );
 }
 
