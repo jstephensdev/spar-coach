@@ -109,6 +109,19 @@ test("an explanation saved before looking at both moves counts against the tool 
   expect(scores).toMatchObject({ "Looked before saving": 0.5 });
 });
 
+test("a save that fails doesn't count against the tool order if it looks before the one that works", async () => {
+  const fixed = [
+    use("look_at_mistake", { move_number: 7 }),
+    save(7, { why_better: "" }),
+    use("look_at_better_move", { move_number: 7 }),
+    save(7),
+  ];
+
+  const { scores } = await coach(...lookThenSave(3), ...fixed, DONE);
+
+  expect(scores).toMatchObject({ "Looked before saving": 1 });
+});
+
 test("a moment that's left out counts against the answer", async () => {
   const { scores } = await coach(...HALF);
 

@@ -28,14 +28,19 @@ export function scoreCoaching(
   };
 }
 
-/** Whether it had looked at the mistake and the better move before it first tried to explain them. */
+/** Whether it had looked at the mistake and the better move before it saved its explanation. */
 function lookedBeforeSaving(moveNumber: number, responses: readonly Response[]): boolean {
-  const used = (tool: string, { reply }: Response) =>
-    !!reply?.toolCalls.some((call) => matches(call, { tool, moveNumber }));
-  const firstSave = responses.findIndex((response) => used("save_explanation", response));
-  const earlier = responses.slice(0, firstSave);
+  const savedAt = responses.findIndex(({ reply }, turn) => {
+    // What a reply's tools gave back is recorded with the response after it.
+    const results = responses[turn + 1]?.toolResults;
+    return reply?.toolCalls.some(
+      (call, index) =>
+        matches(call, { tool: "save_explanation", moveNumber }) && !results?.[index]?.failedBy,
+    );
+  });
+  const earlierCalls = responses.slice(0, savedAt).flatMap(({ reply }) => reply?.toolCalls ?? []);
   return ["look_at_mistake", "look_at_better_move"].every((tool) =>
-    earlier.some((response) => used(tool, response)),
+    earlierCalls.some((call) => matches(call, { tool, moveNumber })),
   );
 }
 
