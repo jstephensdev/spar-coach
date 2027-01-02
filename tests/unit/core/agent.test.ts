@@ -62,16 +62,7 @@ const use = (...uses: [name: string, args: object][]): Reply => ({
   })),
 });
 const look = (move_number: number) => use(["look_at_mistake", { move_number }]);
-const explanation = (move_number: number, changes: object = {}) => ({
-  move_number,
-  why_mistake: `Why ${move_number} was a mistake.`,
-  why_better: "Why it's better.",
-  how_to_improve: "What to do next time.",
-  ...changes,
-});
-const save = (move_number: number, changes?: object) =>
-  use(["save_explanation", explanation(move_number, changes)]);
-const DONE: Reply = { content: "I'm done.", toolCalls: [] };
+const ANSWER: Reply = { content: "Move 3 gave away your queen.", toolCalls: [] };
 
 type Prepared = Reply | Error | (() => Promise<Reply>);
 
@@ -97,7 +88,7 @@ afterEach(() => {
 });
 
 test("AGENT-01: it starts with how the game ended and a short list of the mistakes", async () => {
-  const { model, turns } = fakeModel(DONE);
+  const { model, turns } = fakeModel(ANSWER);
 
   await coachGame(GAME, fakeStockfish(), model);
 
@@ -107,26 +98,35 @@ test("AGENT-01: it starts with how the game ended and a short list of the mistak
   expect(task).toEqual({
     role: "user",
     content: [
-      "You played White. You lost by resignation. Your biggest mistakes, with scores in pawns, where plus is good for you:",
-      "- Move 7, with 1:00 left. You played Rh3 (0.00). Better: a3 (+5.00).",
-      "- Move 3, with 7:00 left. You played Qxe5+ (0.00). Better: a3 (+3.00).",
+      "You played White. You lost by resignation. Scores are in pawns, and plus is good for you. Your biggest mistakes, biggest first:",
+      "- Move 7, with 1:00 left. You played Rh3.",
+      "- Move 3, with 7:00 left. You played Qxe5+.",
     ].join("\n"),
   });
 });
 
-test("AGENT-02, AGENT-10, ANSWER-01: it looks things up, saves, and is finished when it stops using tools", async () => {
+test("ANSWER-02: it's asked to name each move, and say what went wrong and how to improve", async () => {
+  const { model, turns } = fakeModel(ANSWER);
+
+  await coachGame(GAME, fakeStockfish(), model);
+
+  expect(turns[0]![0]!.content).toContain(
+    '- Name each move you explain, such as "Move 12", and say what went wrong and how to improve\n',
+  );
+});
+
+test("AGENT-02, AGENT-10, ANSWER-01: it looks things up, and its reply without a tool is the answer", async () => {
   const both = use(["look_at_mistake", { move_number: 3 }], ["read_file", {}]);
-  const { model, turns } = fakeModel(save(7), both, save(3), DONE);
+  const { model, turns } = fakeModel(look(7), both, ANSWER);
 
   const coaching = await coachGame(GAME, fakeStockfish(), model);
 
   expect(coaching).toMatchObject({
     kind: "explained",
-    leftOut: 0,
     mistakes: [{ moveNumber: 3 }, { moveNumber: 7 }],
-    moments: [{ moveNumber: 3, whyMistake: "Why 3 was a mistake." }, { moveNumber: 7 }],
+    answer: ANSWER.content,
   });
-  expect(turns).toHaveLength(4);
+  expect(turns).toHaveLength(3);
   // Every call gets its own result, and a bad one doesn't stop the run.
   const [asked, looked, failed] = turns[2]!.slice(-3);
   expect(asked).toEqual({ role: "assistant", ...both });
@@ -134,6 +134,14 @@ test("AGENT-02, AGENT-10, ANSWER-01: it looks things up, saves, and is finished 
   expect(looked!.content).toContain("You played Qxe5+");
   expect(failed).toMatchObject({ role: "tool", toolCallId: both.toolCalls[1]!.id });
   expect(failed!.content).toContain("Error: there's no tool called read_file");
+});
+
+test("ANSWER-01: text written while using a tool is part of the answer", async () => {
+  const { model } = fakeModel({ ...look(7), content: "Move 7 lost a rook." }, look(3), ANSWER);
+
+  const coaching = await coachGame(GAME, fakeStockfish(), model);
+
+  expect(coaching).toMatchObject({ answer: `Move 7 lost a rook.\n\n${ANSWER.content}` });
 });
 
 const SECONDS = 1_000;
@@ -150,45 +158,32 @@ function runTimed(stockfish: Stockfish, model: Model) {
 const BAD: [string, object] = ["look_at_mistake", { move_number: 99 }];
 const LOOK: [string, object] = ["look_at_mistake", { move_number: 3 }];
 
-test.each<[string, Prepared, number]>([
+test.each<[string, Prepared, number, string]>([
   // Two failures in a row aren't enough to stop it.
-  ["20 turns", use(BAD, BAD, LOOK), 20],
-  ["3 failed calls in a row", use(BAD), 4],
-  ["1 minute", never, 2],
-  ["the model failing", new Error("It stopped"), 2],
-])("AGENT-04, AGENT-06: what it saved is kept after %s", async (_, reply, turnCount) => {
-  const { model, turns } = fakeModel(save(7), reply);
-  const run = runTimed(fakeStockfish(), model);
+  ["20 turns", use(BAD, BAD, LOOK), 20, "stopped before it finished"],
+  ["3 failed calls in a row", use(BAD), 4, "stopped before it finished"],
+  ["1 minute", never, 2, "ran out of time"],
+  ["the model failing", new Error("It stopped"), 2, "stopped before it finished"],
+  ["an empty reply", { content: " ", toolCalls: [] }, 2, "stopped before it finished"],
+])(
+  "AGENT-04, AGENT-06, PAGE-11, PAGE-12: with no answer after %s, the mistakes are still given",
+  async (_, reply, turnCount, reason) => {
+    const { model, turns } = fakeModel(look(7), reply);
+    const run = runTimed(fakeStockfish(), model);
 
-  await vi.advanceTimersByTimeAsync(60 * SECONDS);
+    await vi.advanceTimersByTimeAsync(60 * SECONDS);
 
-  expect(run.result()).toMatchObject({ kind: "explained", moments: [{ moveNumber: 7 }] });
-  expect(turns).toHaveLength(turnCount);
-});
-
-test("AGENT-11: if it finishes with too few explanations, it's reminded once", async () => {
-  const { model, turns } = fakeModel(save(7), DONE);
-
-  const coaching = await coachGame(GAME, fakeStockfish(), model);
-
-  expect(coaching).toMatchObject({ kind: "explained", moments: [{ moveNumber: 7 }] });
-  expect(turns).toHaveLength(3);
-  const [finished, reminder] = turns[2]!.slice(-2);
-  expect(finished).toEqual({ role: "assistant", content: "I'm done." });
-  expect(reminder).toMatchObject({ role: "user" });
-  expect(reminder!.content).toContain("You've saved 1, and the player needs at least 2.");
-});
-
-test("CHECK-05: an explanation that's never fixed is left out and counted", async () => {
-  const { model } = fakeModel(save(7), save(3, { why_better: "" }), DONE);
-
-  const coaching = await coachGame(GAME, fakeStockfish(), model);
-
-  expect(coaching).toMatchObject({ kind: "explained", leftOut: 1, moments: [{ moveNumber: 7 }] });
-});
+    expect(run.result()).toMatchObject({
+      kind: "unexplained",
+      message: expect.stringContaining(reason),
+      mistakes: [{ moveNumber: 3 }, { moveNumber: 7 }],
+    });
+    expect(turns).toHaveLength(turnCount);
+  },
+);
 
 test("FIND-07: with no mistakes, the model isn't asked", async () => {
-  const { model, turns } = fakeModel(DONE);
+  const { model, turns } = fakeModel(ANSWER);
 
   const coaching = await coachGame(GAME, fakeStockfish({}), model);
 
@@ -197,25 +192,13 @@ test("FIND-07: with no mistakes, the model isn't asked", async () => {
 });
 
 test("FIND-10: if the mistakes can't be found, the run ends with the error", async () => {
-  const { model, turns } = fakeModel(DONE);
+  const { model, turns } = fakeModel(ANSWER);
   const bestLines = () => Promise.reject(new Error("Stockfish failed"));
 
   await expect(coachGame(GAME, { ...fakeStockfish(), bestLines }, model)).rejects.toThrow(
     "Stockfish failed",
   );
   expect(turns).toHaveLength(0);
-});
-
-test("PAGE-11, PAGE-12: if the model fails with nothing saved, the mistakes are still given", async () => {
-  const { model } = fakeModel(look(3), new Error("The AI model couldn't be reached"));
-
-  const coaching = await coachGame(GAME, fakeStockfish(), model);
-
-  expect(coaching).toMatchObject({
-    kind: "unexplained",
-    message: expect.stringContaining("The AI model stopped before it finished."),
-    mistakes: [{ moveNumber: 3 }, { moveNumber: 7 }],
-  });
 });
 
 test("AGENT-06: at 1 minute from the start, including finding the mistakes, the run stops", async () => {
@@ -259,7 +242,7 @@ test("AGENT-06: the model is told to stop when time runs out", async () => {
 test("SAVE-05: stopped while explaining, it stops the model and gives nothing", async () => {
   const controller = new AbortController();
   let signal: AbortSignal | undefined;
-  const { model } = fakeModel(save(7), () => {
+  const { model } = fakeModel(look(7), () => {
     controller.abort();
     return never();
   });
@@ -277,7 +260,7 @@ test("SAVE-05: stopped while explaining, it stops the model and gives nothing", 
 test("SAVE-05: stopped while finding the mistakes, it doesn't ask the model", async () => {
   const controller = new AbortController();
   controller.abort();
-  const { model, turns } = fakeModel(DONE);
+  const { model, turns } = fakeModel(ANSWER);
 
   const run = coachGame(GAME, fakeStockfish(), model, controller.signal);
 
@@ -288,13 +271,13 @@ test("SAVE-05: stopped while finding the mistakes, it doesn't ask the model", as
 test("AGENT-06: a run that ends early leaves no timer behind", async () => {
   vi.useFakeTimers();
 
-  await coachGame(GAME, fakeStockfish(), fakeModel(save(7), save(3), DONE).model);
+  await coachGame(GAME, fakeStockfish(), fakeModel(look(7), ANSWER).model);
 
   expect(vi.getTimerCount()).toBe(0);
 });
 
 test("AGENT-02, MODEL-02: it works with the real Stockfish and a stand-in for the model's service", async () => {
-  const replies = [look(3), save(3), save(7), DONE];
+  const replies = [look(3), ANSWER];
   const asked: { messages: { content: string }[] }[] = [];
   const service = createServer(async (request, response) => {
     asked.push(JSON.parse(Buffer.concat(await request.toArray()).toString()));
@@ -316,10 +299,10 @@ test("AGENT-02, MODEL-02: it works with the real Stockfish and a stand-in for th
 
     expect(coaching).toMatchObject({
       kind: "explained",
-      leftOut: 0,
-      moments: [{ moveNumber: 3 }, { moveNumber: 7 }],
+      mistakes: [{ moveNumber: 3 }, { moveNumber: 7 }],
+      answer: ANSWER.content,
     });
-    expect(asked).toHaveLength(4);
+    expect(asked).toHaveLength(2);
     expect(asked[1]!.messages.at(-1)!.content).toContain("You played Qxe5+");
   } finally {
     pool.quit();

@@ -5,7 +5,7 @@ Why Spar Coach is built the way it is. The [spec](docs/spec.md) says what it doe
 ## Goals
 
 - Coach **one finished game at a time**, read from a Spar backup.
-- Give a **short answer**: two or three key moments, each with advice based on that position.
+- Give a **short answer**: two or three key mistakes, each with advice based on that position.
 - Take every **recommended move and score** from Stockfish.
 - Take the **clock** into account.
 - Run **on the player's computer** by default, including the AI model.
@@ -26,14 +26,14 @@ Why Spar Coach is built the way it is. The [spec](docs/spec.md) says what it doe
 |---|---|---|
 | Stockfish and the model | Stockfish supplies the chess facts, and the model explains them | Models can sound sure and be wrong about chess |
 | Finding mistakes | Code finds the five biggest before the agent starts | Stockfish finds them in seconds |
-| Agent | The model works in a loop: it chooses what to look at, uses tools, saves each explanation, and decides when it's finished | It can look up what it needs, and work on one mistake at a time |
-| Tools | Four, each with one job, few inputs and a short result | Simple tools are easier for a small model to use correctly |
+| Agent | The model works in a loop: it chooses what to look at, uses tools, and decides when it's finished. All the text it writes is the answer | It can look up what it needs. With no separate step to save the answer, none of it is lost |
+| Tools | Three, each with one job, few inputs and a short result | Simple tools are easier for a small model to use correctly |
 | Reasons | One tool shows what followed the move played, and another what would follow the better move. Code says what happens in each | It keeps what happened apart from what could have happened, and code works out captures reliably |
 | Choosing mistakes | The model picks the two or three with the most useful lessons | The biggest mistake isn't always the one worth learning from |
 | Advice | Written by the model for each position, never from a preset list | The mistakes aren't known until Stockfish has looked at the game |
 | Limits | The [limits](docs/spec.md#agent), including one minute for a whole run, are there to stop a run that's stuck | The model decides when it's finished, and good explanations matter more than quick ones |
 | Agent access | It can't change games, files or saved reviews. The server saves the review | A mistake it makes can only affect its own explanations |
-| Checking | Code fills in the better move and scores, and [checks](docs/spec.md#checking-the-answer) each explanation's form | Code can't check that an explanation is true, so that's [judged apart from the tests](CONTRIBUTING.md#judging-the-coaching) |
+| Checking | The moves and scores shown for each mistake come from Stockfish, and an empty answer [isn't accepted](docs/spec.md#checking-the-answer) | Code can't check that an explanation is true, so that's [judged apart from the tests](CONTRIBUTING.md#judging-the-coaching) |
 
 ### The model
 
@@ -67,7 +67,6 @@ Spar backup ──> web page ──> server ──> mistake finder ──> agent
                                               │                │          (LM Studio by default)
                                               │                ├── look_at_mistake
                                               │                ├── look_at_better_move
-                                              │                ├── save_explanation
                                               │                └── try_move
                                               │                       │
                                               └─────> Stockfish <─────┘

@@ -91,8 +91,7 @@ export function createServer(
     if (coaching.kind === "no-mistakes") return { mistakes: [] };
     const { mistakes } = coaching;
     if (coaching.kind === "unexplained") return { mistakes, problem: coaching.message };
-    const { moments, leftOut } = coaching;
-    return { mistakes, explained: { model: coach.name, moments, leftOut } };
+    return { mistakes, explained: { model: coach.name, answer: coaching.answer } };
   }
 
   async function answer(request: http.IncomingMessage, response: http.ServerResponse) {

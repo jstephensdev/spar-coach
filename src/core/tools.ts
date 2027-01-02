@@ -1,5 +1,4 @@
 import { Chess, type Color } from "chess.js";
-import { MOST, type Moment } from "./answer";
 import type { FinishedGame } from "./backup";
 import { describeMoves, MOVES_SHOWN } from "./describeMoves";
 import { CLOSE_DEPTH, toReadable, type Mistake } from "./mistakeFinder";
@@ -17,8 +16,6 @@ export type ToolResult = {
 export type Tools = {
   list: Tool[];
   run: (call: ToolCall) => Promise<ToolResult>;
-  /** The explanations kept so far, in the order played, and how many failed and weren't fixed. */
-  saved: () => { moments: Moment[]; leftOut: number };
 };
 
 /** How many moves `try_move` can ask Stockfish about (AGENT-04). */
@@ -62,26 +59,7 @@ const TRY_MOVE: Tool = {
   },
 };
 
-const SAVE_EXPLANATION: Tool = {
-  name: "save_explanation",
-  description:
-    "Saves your finished explanation of one of the mistakes, for the player to read. Use it once for each mistake you explain.",
-  parameters: {
-    type: "object",
-    properties: {
-      move_number: MOVE_NUMBER,
-      why_mistake: { type: "string", description: "What went wrong." },
-      why_better: { type: "string", description: "Why the better move works." },
-      how_to_improve: {
-        type: "string",
-        description: "One thing to check before moving that would have caught this mistake.",
-      },
-    },
-    required: ["move_number", "why_mistake", "why_better", "how_to_improve"],
-  },
-};
-
-const ALL_TOOLS = [LOOK_AT_MISTAKE, LOOK_AT_BETTER_MOVE, TRY_MOVE, SAVE_EXPLANATION];
+const ALL_TOOLS = [LOOK_AT_MISTAKE, LOOK_AT_BETTER_MOVE, TRY_MOVE];
 
 /** The model's only tools, for the mistakes in the chosen game (AGENT-02). */
 export function createTools(
@@ -90,9 +68,6 @@ export function createTools(
   mistakes: readonly Mistake[],
 ): Tools {
   const player = game.playerColor;
-  const saved = new Map<number, Moment>();
-  /** The mistakes whose explanation failed and hasn't been fixed (CHECK-05). */
-  const unfixed = new Set<number>();
   let tries = 0;
 
   function lookAtMistake({ moveNumber, played, timeLeftMs, position }: Mistake): ToolResult {
@@ -137,32 +112,6 @@ export function createTools(
     return { text };
   }
 
-  function saveExplanation(mistake: Mistake, input: Input): ToolResult {
-    const { moveNumber, played, best, timeLeftMs } = mistake;
-    if (saved.has(moveNumber)) return failed(`you've already explained move ${moveNumber}.`);
-    if (saved.size >= MOST) {
-      return failed(`you've explained ${MOST} mistakes, which is the most you can.`);
-    }
-    const parts = ["why_mistake", "why_better", "how_to_improve"];
-    const empty = parts.filter((part) => !readText(input[part]));
-    if (empty.length) {
-      unfixed.add(moveNumber);
-      return failed(`${empty.join(" and ")} must be text, and can't be empty.`);
-    }
-
-    unfixed.delete(moveNumber);
-    saved.set(moveNumber, {
-      moveNumber,
-      played,
-      better: best,
-      timeLeftMs,
-      whyMistake: readText(input.why_mistake),
-      whyBetter: readText(input.why_better),
-      howToImprove: readText(input.how_to_improve),
-    });
-    return { text: `Saved your explanation of move ${moveNumber}.` };
-  }
-
   return {
     list: ALL_TOOLS,
 
@@ -181,14 +130,8 @@ export function createTools(
 
       if (name === LOOK_AT_MISTAKE.name) return lookAtMistake(mistake);
       if (name === LOOK_AT_BETTER_MOVE.name) return lookAtBetterMove(mistake);
-      if (name === TRY_MOVE.name) return tryMove(mistake, input.move);
-      return saveExplanation(mistake, input);
+      return tryMove(mistake, input.move);
     },
-
-    saved: () => ({
-      moments: [...saved.values()].sort((a, b) => a.moveNumber - b.moveNumber),
-      leftOut: unfixed.size,
-    }),
   };
 }
 
@@ -205,9 +148,6 @@ function readInput(args: string): Input | undefined {
     return undefined;
   }
 }
-
-/** The text without spaces around it, which is empty if it isn't text. */
-const readText = (value: unknown) => (typeof value === "string" ? value.trim() : "");
 
 /** The position before the player's move with this number. */
 function boardBefore({ moves, playerColor }: FinishedGame, moveNumber: number): Chess {
@@ -235,7 +175,3 @@ export function describeLine({ score, moves }: Line, player: Color): string {
   const then = rest.length ? `, then ${rest.slice(0, MOVES_SHOWN).join(" ")}` : "";
   return `${move} (${describeScore(score, player)})${then}`;
 }
-
-/** The same, without the moves that follow, such as "Bb5 (+0.35)". */
-export const describeFirstMove = (line: Line, player: Color) =>
-  describeLine({ ...line, moves: line.moves.slice(0, 1) }, player);

@@ -1,6 +1,8 @@
 import { Chess, type Color } from "chess.js";
 import { outcomeOf, type FinishedGame } from "../src/core/backup";
+import type { Mistake } from "../src/core/mistakeFinder";
 import games from "./data/games.json";
+import mistakes from "./data/mistakes.json";
 import turns from "./data/turns.json";
 
 /** A made-up game to coach. If one changes, give it a new ID, as scores are compared by ID. */
@@ -8,6 +10,11 @@ export type GameCase = {
   id: string;
   about: string;
   game: FinishedGame;
+  /**
+   * What Stockfish found, biggest first. It's saved because its answers vary a little, and every
+   * run should be the same test.
+   */
+  mistakes: Mistake[];
   /** The player's moves that any good answer would explain. Never more than two. */
   keyMoves: number[];
 };
@@ -18,11 +25,11 @@ export type TurnCase = {
   about: string;
   /** The ID of the game it's about. */
   game: string;
-  /** The tools it has already used in the run, in order. */
+  /** What it has already done in the run, in order. */
   before: { tool: string; input: object }[];
   /**
    * The calls that would be right. A golden case has one, a secondary case has several that are
-   * all fair, and a negative case has none, as it should finish.
+   * all fair, and a negative case has none, as it should answer.
    */
   expected: ExpectedCall[];
 };
@@ -45,6 +52,7 @@ export const GAMES: GameCase[] = (games as Written[]).map((written) => ({
   id: written.id,
   about: written.about,
   game: readGame(written),
+  mistakes: (mistakes as Record<string, Mistake[]>)[written.id]!,
   keyMoves: written.keyMoves,
 }));
 

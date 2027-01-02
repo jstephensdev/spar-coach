@@ -224,31 +224,3 @@ test("PAGE-07, PAGE-08, A11Y-02: the board is brought into view, then what was c
   const e4 = screen.getByRole("button", { name: "1. e4" });
   expect(scrolled().slice(3)).toEqual([board, e4.closest("li"), e4]);
 });
-
-const WHY = {
-  whyMistake: "The knight takes your queen.",
-  whyBetter: "It brings out a piece.",
-  howToImprove: "Check what guards a pawn before taking it.",
-};
-
-test("PAGE-07, ANSWER-02: an explanation is added to what Stockfish found", () => {
-  show(GAME, [{ ...QUEEN, ...WHY }, ROOK]);
-
-  const [queen, rook] = within(screen.getByRole("list", { name: "Mistakes" })).getAllByRole(
-    "listitem",
-  );
-  expect(queen).toHaveTextContent("Move 3: Nf3 was better");
-  expect(queen).toHaveTextContent(/You played Qxe5\+ -7\.9 .* Better Nf3 \+0\.4/);
-  expect(queen).toHaveTextContent("The knight takes your queen. It brings out a piece.");
-  expect(queen).toHaveTextContent("Practice this Check what guards a pawn before taking it.");
-  expect(rook).not.toHaveTextContent("Practice this");
-});
-
-test("PAGE-07: the first mistake that's explained is open, and marked", () => {
-  show(GAME, [QUEEN, { ...ROOK, ...WHY }]);
-
-  caption("Move 7: you played Rh3, Ng5 was better");
-  const rook = screen.getByRole("button", { name: /Move 7.*Explained/ });
-  expect(rook).toHaveAttribute("aria-expanded", "true");
-  expect(screen.getByRole("button", { name: /Move 3/ })).not.toHaveAccessibleName(/Explained/);
-});

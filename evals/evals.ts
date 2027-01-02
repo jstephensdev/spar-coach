@@ -1,5 +1,4 @@
 import { instructions } from "../src/core/agent";
-import { MOST } from "../src/core/answer";
 import type { Model } from "../src/core/model";
 import type { Stockfish } from "../src/core/stockfish";
 import type { GameCase, TurnCase } from "./dataset";
@@ -24,8 +23,8 @@ export async function runEvals(
     date: new Date().toISOString(),
     model: coach.name,
     judge: judge?.name,
-    // They differ a little for a game with only one or two mistakes.
-    instructions: instructions(MOST),
+    // For three mistakes or more. They differ a little for fewer.
+    instructions: instructions(3),
     isFinished: false,
     cases,
   };
@@ -73,9 +72,12 @@ export async function runEvals(
     // would make its next response slow.
     console.log("Judging the explanations");
     for (const [index, result] of cases.entries()) {
-      const one = games.find(({ id }) => result.kind === "game" && id === result.id);
-      if (!one) continue;
-      cases[index] = await judgeGame(result, one, judge.model);
+      if (result.kind !== "game") continue;
+      try {
+        cases[index] = await judgeGame(result, judge.model);
+      } catch (error) {
+        console.error(`${result.id} wasn't judged: ${messageOf(error)}`);
+      }
       save();
     }
   }

@@ -1,43 +1,35 @@
 import { coachGame, firstMessages, TIME_MS, type Coaching } from "../src/core/agent";
-import { findMistakes, type Mistake } from "../src/core/mistakeFinder";
 import type { Model } from "../src/core/model";
-import { createResults } from "../src/core/results";
 import type { Stockfish } from "../src/core/stockfish";
 import { createTools } from "../src/core/tools";
-import type { GameCase, TurnCase } from "./dataset";
-import { messageOf } from "./errors";
-import { judgeMoment, scoreVerdicts, type Verdict } from "./judge";
-import { record, type Response, type Told } from "./recorder";
-import { scoreCoaching, scoreTurn, type Scores } from "./scorers";
+import type { ExpectedCall, GameCase, TurnCase } from "./dataset";
+import { judgeAnswer, OUTPUT_QUALITY, type Verdict } from "./judge";
+import { record, type Response } from "./recorder";
+import { describeCall, expectedCalls, scoreToolOrder, scoreTurn, type Scores } from "./scorers";
 
 /** What happened in one case. Everything the model wrote is kept, so that it can be read. */
 export type CaseResult = {
   id: string;
   kind: "turn" | "game";
   scores: Scores;
+  /** What it should have done, for the report. Missing if the case couldn't be scored. */
+  wanted?: string;
   responses: Response[];
   coaching?: Coaching;
-  verdicts?: Verdict[];
+  verdict?: Verdict;
   /** Why this case has no scores, if Stockfish or the model's service let the model down. */
   problem?: string;
-  /** What the coach was told, for the judge. */
+  /** For the judge: the task, then what the tools say, even if the coach never looked. */
   facts?: string[];
-  /** Explanations with no usable answer from the judge. They aren't scored. */
-  unjudged?: number;
-  /** What went wrong, if the judge's service couldn't be used for some of those. */
-  judgeOutage?: string;
 };
 
-/** Asks for the next response at some point in a run, and tries any tools it asks for. */
+/** Asks for the next response at some point in a run. */
 export async function runTurn(
   turn: TurnCase,
-  { game, keyMoves }: GameCase,
+  { game, mistakes }: GameCase,
   stockfish: Stockfish,
   model: Model,
 ): Promise<CaseResult> {
-  const mistakes = await findMistakes(game, stockfish, createResults());
-  const missing = describeMissing(keyMoves, mistakes);
-  if (missing) return unscored(turn.id, "turn", missing);
   const messages = firstMessages(game, mistakes);
   const tools = createTools(game, stockfish, mistakes);
   for (const [index, { tool, input }] of turn.before.entries()) {
@@ -62,13 +54,12 @@ export async function runTurn(
   const response = recorded.responses[0]!;
   const { responses } = recorded;
   if (response.isOutage) return unscored(turn.id, "turn", response.failure!, responses);
-  const toolResults: Told[] = [];
-  for (const call of response.reply?.toolCalls ?? []) {
-    toolResults.push(await tools.run(call));
-  }
-  const scores = scoreTurn(turn, response, toolResults);
-  return { id: turn.id, kind: "turn", scores, responses };
+  const scores = scoreTurn(turn, response);
+  const wanted = turn.expected.map(describeExpected).join(" or ") || "no tool";
+  return { id: turn.id, kind: "turn", scores, wanted, responses };
 }
+
+const describeExpected = ({ tool, moveNumber }: ExpectedCall) => `${tool} ${moveNumber}`;
 
 /** A failure that isn't the model's doing would spoil the scores, so the case gets none. */
 export const unscored = (
@@ -78,55 +69,36 @@ export const unscored = (
   responses: Response[] = [],
 ): CaseResult => ({ id, kind, scores: {}, responses, problem });
 
-/**
- * What Stockfish didn't list, if anything. Its searches are cut short on a busy computer, and the
- * model can't explain a mistake that it wasn't told about.
- */
-function describeMissing(keyMoves: readonly number[], mistakes: readonly Mistake[]) {
-  const missing = keyMoves.filter(
-    (move) => !mistakes.some(({ moveNumber }) => moveNumber === move),
-  );
-  if (!missing.length) return undefined;
-  return `Stockfish didn't list the mistake on move ${missing.join(" or ")}, so the model wasn't told about it`;
-}
-
-/** Coaches a whole game exactly as the app does. */
+/** Coaches a whole game as the app does, but with the mistakes that were saved for it. */
 export async function runGame(
-  { id, game, keyMoves }: GameCase,
+  { id, game, mistakes, keyMoves }: GameCase,
   stockfish: Stockfish,
   model: Model,
 ): Promise<CaseResult> {
-  const { model: recorder, responses, facts } = record(model);
-  const coaching = await coachGame(game, stockfish, recorder);
-  const problem =
-    describeMissing(keyMoves, coaching.kind === "no-mistakes" ? [] : coaching.mistakes) ??
-    responses.find(({ isOutage }) => isOutage)?.failure;
+  const { model: recorder, responses, facts: told } = record(model);
+  const coaching = await coachGame(game, stockfish, recorder, undefined, mistakes);
+  const problem = responses.find(({ isOutage }) => isOutage)?.failure;
   if (problem) return { ...unscored(id, "game", problem, responses), coaching };
-  const scores = scoreCoaching(coaching, responses, keyMoves);
-  return { id, kind: "game", scores, responses, coaching, facts };
+  const scores = scoreToolOrder(responses, keyMoves);
+  const tools = createTools(game, stockfish, mistakes);
+  const facts = new Set(told);
+  for (const { tool, moveNumber } of mistakes.flatMap((one) => expectedCalls(one.moveNumber))) {
+    const input = JSON.stringify({ move_number: moveNumber });
+    facts.add((await tools.run({ id: "look", name: tool, arguments: input })).text);
+  }
+  const calls = keyMoves.flatMap(expectedCalls).map(describeExpected);
+  const wanted = `${calls.join(", ")}, then an answer`;
+  return { id, kind: "game", scores, wanted, responses, coaching, facts: [...facts] };
 }
 
-/** Adds the judge's scores to a game's. */
-export async function judgeGame(
-  result: CaseResult,
-  { game }: GameCase,
-  judge: Model,
-): Promise<CaseResult> {
-  const { coaching, facts = [], problem } = result;
+/** Adds the judge's score to a game's. */
+export async function judgeGame(result: CaseResult, judge: Model): Promise<CaseResult> {
+  const { coaching, facts = [], problem, responses } = result;
   if (problem) return result;
-  const verdicts: Verdict[] = [];
-  let unjudged = 0;
-  let judgeOutage: string | undefined;
-  for (const moment of coaching?.kind === "explained" ? coaching.moments : []) {
-    try {
-      const verdict = await judgeMoment(moment, game.playerColor, facts, judge);
-      if (verdict) verdicts.push(verdict);
-      else unjudged++;
-    } catch (error) {
-      unjudged++;
-      judgeOutage = messageOf(error);
-    }
-  }
-  const scores = { ...result.scores, ...scoreVerdicts(verdicts) };
-  return { ...result, scores, verdicts, unjudged, judgeOutage };
+  const [task = "", ...toolResults] = facts;
+  const toolsCalled = responses.flatMap(({ reply }) => reply?.toolCalls ?? []).map(describeCall);
+  const answer = coaching?.kind === "explained" ? coaching.answer : "";
+  const verdict = await judgeAnswer({ task, toolsCalled, toolResults, answer }, judge);
+  const scores = { ...result.scores, [OUTPUT_QUALITY]: verdict.score / 10 };
+  return { ...result, scores, verdict };
 }

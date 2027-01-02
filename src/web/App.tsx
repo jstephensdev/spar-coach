@@ -5,7 +5,6 @@ import type { SavedReview } from "../server/reviews";
 import type { CoachStatus } from "../server/server";
 import { CoachLine } from "./CoachLine";
 import { GameList, type Filters } from "./GameList";
-import type { ShownMistake } from "./MistakeList";
 import { describeDate, shortName, summarize } from "./gameWords";
 import { Review } from "./Review";
 import { Robot } from "./Robot";
@@ -196,9 +195,10 @@ export function App() {
           ))}
         {view.at === "review" &&
           (view.review.mistakes.length ? (
-            <Review game={view.game} mistakes={withExplanations(view.review)}>
+            <Review game={view.game} mistakes={view.review.mistakes}>
               {aboutReview}
               <Notice review={view.review} hasCoach={!!coach.name} />
+              <Answer review={view.review} />
             </Review>
           ) : (
             <Message title="Stockfish found no mistakes in this game">
@@ -222,27 +222,26 @@ export function App() {
   );
 }
 
-/** Every mistake, with the model's explanation added to the ones it chose. */
-const withExplanations = ({ mistakes, explained }: SavedReview): ShownMistake[] =>
-  mistakes.map((mistake) => {
-    const moment = explained?.moments.find(({ moveNumber }) => moveNumber === mistake.moveNumber);
-    // An older review may explain another of Stockfish's best moves, not the first one.
-    return moment ? { ...moment, best: moment.better } : mistake;
-  });
+/** What the model wrote, exactly as it wrote it (PAGE-07, PAGE-09). */
+function Answer({ review: { explained } }: { review: SavedReview }) {
+  if (!explained) return null;
+  return (
+    <section className="card answer" aria-labelledby="answer">
+      <h3 id="answer">From your coach</h3> <p className="words">{explained.answer}</p>{" "}
+      <p className="soft">This was written by an AI model and can be wrong.</p>
+    </section>
+  );
+}
 
 type NoticeProps = { review: SavedReview; hasCoach: boolean };
 
-/** Why explanations are missing, if any are (PAGE-12, PAGE-13, CHECK-05). */
+/** Why explanations are missing, if any are (PAGE-12, PAGE-13). */
 function Notice({ review: { explained, problem }, hasCoach }: NoticeProps) {
   let text = problem;
   if (!explained) {
     text ??= hasCoach
       ? 'This review was made without the AI coach. Choose "Review again" to get explanations.'
       : "The AI coach isn't connected yet. These are the mistakes Stockfish found, with a better move for each.";
-  } else if (explained.leftOut === 1) {
-    text = "One explanation was left out, because it didn't pass the checks.";
-  } else if (explained.leftOut) {
-    text = `${explained.leftOut} explanations were left out, because they didn't pass the checks.`;
   }
   return text && <p className="notice">{text}</p>;
 }

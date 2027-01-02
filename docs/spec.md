@@ -28,7 +28,7 @@ What the coach does, as numbered acceptance criteria: behavior a person or a tes
 - **FACT-03** The result for each mistake on the mistake finder's list is saved for the run with its own ID, such as `A3`. The model isn't given the IDs.
 - **FACT-04** The move the player made also has a score from Stockfish, even when it isn't one of the best three, and the line that follows it, starting with the opponent's best reply.
 - **FACT-05** Every position given to the model comes with a plain description, worked out by code: where each piece is, what has been captured, and which pieces are attacked and undefended.
-- **FACT-06** Every line of play given to the model also says what happens in it, worked out by code: each capture, promotion and checkmate, whose it is, and what the player wins and loses in all. If both sides lose the same, counting a bishop and a knight as equal, and no pawn is promoted, it says the trade is even. It covers the moves shown, and any captures that come straight after a capture at the end. If the line stops during those, or ends in checkmate, the total is left out. It gives facts only, never a type of mistake or advice.
+- **FACT-06** Every line of play given to the model also says what happens in the moves shown: each capture, promotion, checkmate or draw, and whose it is. It gives facts only, never advice.
 
 ## Mistake finder
 
@@ -52,27 +52,25 @@ What the coach does, as numbered acceptance criteria: behavior a person or a tes
 
 ## Agent
 
-- **AGENT-01** It starts with how the game ended and a short list of the mistakes, without positions or lines of play.
-- **AGENT-02** It has four tools and no other access: `look_at_mistake`, `look_at_better_move`, `try_move` (one other move) and `save_explanation`.
+- **AGENT-01** It starts with how the game ended and a list of the mistakes, biggest first, with only the move played and the time left. Its tools give it everything else.
+- **AGENT-02** It has three tools and no other access: `look_at_mistake`, `look_at_better_move` and `try_move` (one other move).
 - **AGENT-03** A bad call or an engine failure goes back to it as an error saying what was wrong.
 - **AGENT-04** The run stops after 20 turns or 3 failed calls in a row. `try_move` can ask Stockfish 4 times.
-- **AGENT-06** The run stops at 1 minute, including finding the mistakes. However it stops, saved explanations are kept.
+- **AGENT-06** The run stops at 1 minute, including finding the mistakes. If it stops before the agent has answered, there's no answer, and `PAGE-11` applies.
 - **AGENT-10** It chooses what to look at and in what order, and is finished when it replies without using a tool.
-- **AGENT-11** If it finishes with too few explanations (`ANSWER-01`), it's reminded once.
 
 ## Answer
 
-- **ANSWER-01** An answer has two or three key moments, in the order they were played. It has fewer only if some were left out (`CHECK-05`), the run stopped early (`AGENT-06`), the model still finished with fewer after its reminder (`AGENT-11`), or fewer mistakes were found.
-- **ANSWER-02** Each moment has the move played, why it was a mistake, a better move, why it's better, and how to improve.
-- **ANSWER-03** Each moment shows the player's time left. Where being short of time mattered, the reason says so.
+- **ANSWER-01** An answer is all the text the agent wrote, in order, including any it wrote while using tools. It's asked to explain two or three of the mistakes, or all of them if there are fewer.
+- **ANSWER-02** It's asked to name each move it explains, and say what went wrong and how to improve.
+- **ANSWER-03** The page shows the player's time left at each mistake. The agent is told to mention time only if being short of it mattered.
 - **ANSWER-04** The reasons and advice are written by the model for that position. They're never picked from a preset list.
 - **ANSWER-05** The model picks the mistakes with the most useful lessons, not only the biggest.
 
 ## Checking the answer
 
-- **CHECK-03** The better move and scores come from Stockfish, never from the model's text.
-- **CHECK-05** An explanation that fails can be fixed and saved again. If it never passes, it's left out and the player is told.
-- **CHECK-08** Each explanation is for a listed mistake, with one for each mistake and three at most.
+- **CHECK-03** The moves and scores shown for each mistake come from Stockfish, never from the model's text.
+- **CHECK-09** If it wrote no text, there's no answer, and `PAGE-11` applies.
 
 ## Web page
 
@@ -82,11 +80,11 @@ What the coach does, as numbered acceptance criteria: behavior a person or a tes
 - **PAGE-04** Coaching starts from a button on the game, or from "Review again" (`SAVE-04`). There's no box for typing a question.
 - **PAGE-05** While it works, the page says so, until the mistakes and any explanations are ready.
 - **PAGE-06** When it finishes, the answer opens by itself.
-- **PAGE-07** Every mistake Stockfish found is shown beside the board and moves. The ones the model chose are marked, and have its explanation as well. The first of them is open at the start. Choosing a mistake shows the position before the player's move, with the move played and the better move marked differently, by more than color.
+- **PAGE-07** Every mistake Stockfish found is shown beside the board and moves. The agent's answer is above them, as one piece of text. The first mistake is open at the start. Choosing a mistake shows the position before the player's move, with the move played and the better move marked differently, by more than color.
 - **PAGE-08** The player can step through the whole game, or jump to any move, with their clock as it stood.
 - **PAGE-09** The page says that explanations are written by an AI model and can be wrong.
 - **PAGE-10** When a run ends without an answer, the page says why, and offers to try again or choose another game.
-- **PAGE-11** If the model fails, runs out of time or saves no explanations, the page says that they're missing. It still shows the mistakes Stockfish found, in the order they were played, each with the move played, the better move and both scores.
+- **PAGE-11** If the model fails, runs out of time or gives no answer, the page says that they're missing. It still shows the mistakes Stockfish found, in the order they were played, each with the move played, the better move and both scores.
 - **PAGE-12** The reason given is one of: "The AI model stopped before it finished." or "The AI model ran out of time."
 - **PAGE-13** With no model set, a chosen game still shows the mistakes Stockfish found, as in `PAGE-11`, with the message: "The AI coach isn't connected yet. These are the mistakes Stockfish found, with a better move for each." If a model has been set since, a saved review without explanations says how to get them instead.
 - **PAGE-14** Every screen links to a credits page, which opens in a new tab so the loaded games aren't lost. It has links to the source of the coach, Spar and the Stockfish.js version used, and the licenses of the software the coach includes.

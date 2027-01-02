@@ -69,16 +69,11 @@ export const MISTAKES: Mistake[] = [
   },
 ];
 
-/** What a model could have written about the second one. */
+/** What a model could have written. */
 export const EXPLAINED: SavedReview["explained"] = {
   model: "google/gemma-4-e4b",
-  leftOut: 1,
-  moments: MISTAKES.slice(1).map(({ moveNumber, played, best, timeLeftMs }) => ({
-    ...{ moveNumber, played, better: best, timeLeftMs },
-    whyMistake: "The bot's bishop can take this rook, and you only get the bishop back for it.",
-    whyBetter: "This moves your knight out of danger and attacks the pawn that was after it.",
-    howToImprove: "Before each move, look at which of your pieces the bot could take next.",
-  })),
+  answer:
+    "Move 7: the bot's bishop can take this rook, and you only get the bishop back for it. Ng5 moves your knight out of danger.\n\nBefore each move, look at which of your pieces the bot could take next.",
 };
 
 /** Answers the page's request to review a game in place of the server. */

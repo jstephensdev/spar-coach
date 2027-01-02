@@ -85,15 +85,28 @@ The tests can't show whether a real model's explanations are any good, so the ev
 docker compose exec dev npm run evals
 ```
 
-- **Single turns** check that it picks the right tool, or finishes when there's nothing left to do.
-- **Whole games** check how it coaches a game from start to finish. It should use its tools to look at a mistake and the better move before it saves an explanation, and it should explain the most important mistakes. They also time its responses.
-- **A judge** can mark the explanations if `JUDGE_URL` and `JUDGE_NAME` are set. Use a different model, so that it isn't marking its own work.
+Every score is from 0% to 100%.
 
-Each run is saved in `private/evals/` and compared with the last. It also lists any replies that may have been cut off. Change one thing at a time, and run them twice before keeping it, as a small difference can be chance. If you change a case, give it a new ID.
+| Cases | Score | What it checks |
+|---|---|---|
+| Single turns, golden | Tools selected | It used the one right tool |
+| Single turns, secondary | Selection score | How well the tools it used match the ones that would be fair, with part marks |
+| Single turns, negative | Tools avoided | It answered without a tool, as there was nothing left to look up |
+| Whole games | Tool order | The share of the expected tools it used in order |
+| Whole games | Output quality | A judge's score for the answer, from 1 to 10, divided by 10 |
+
+A judge model is optional, set with `JUDGE_URL` and `JUDGE_NAME`. A coding agent can [look at the reviews](#reviewing-the-explanations) instead.
+
+Each run is saved in `private/evals/` and compared with the last. It also lists any replies that may have been cut off. Change one thing at a time, and run them once before keeping it. A small difference can be chance. If you change a case, give it a new ID.
+
+### Choices to remember
+
+- **Every run uses the same facts.** Stockfish's answers vary a little, so what it found in each game is saved in `evals/data/mistakes.json`. `try_move` still asks Stockfish, as the agent can choose any legal move, so its answers can't be saved in advance. It's rarely used.
+- **Tools are checked with the move they're for,** as looking at the wrong mistake isn't right. For each key mistake, the agent should look at the mistake, then at the better move.
 
 ### Reviewing the explanations
 
-1. Have an AI coding agent compare each explanation in `coaching.moments` with the game's `facts`. Be strict: if any part isn't supported, it's false. Quote the words that are wrong.
+1. Have an AI coding agent compare each game's `coaching.answer` with its `facts`, and score it from 1 to 10 with a reason, using the criteria in `evals/judge.ts`.
 2. Have a second agent check that review against the moves.
 3. Read a few yourself. Are they true, clear and helpful?
 4. Save the review beside the run, with a name ending in `.review.md`.
@@ -102,18 +115,18 @@ Only compare scores from the same reviewer, as another may be stricter.
 
 ### Results
 
-One run of the nine single turns with `google/gemma-4-e2b`, with thinking on, on January 1, 2027. The model made the right call in **7 of 9**.
+One run with `google/gemma-4-e2b` on January 2, 2027.
 
-| Type | Right |
+| Score | Result |
 |---|---|
-| Golden | 3 of 4 |
-| Secondary | 2 of 2 |
-| Negative | 2 of 3 |
+| Tools selected | 100% |
+| Selection score | 67% |
+| Tools avoided | 100% |
+| Tool order | 93% |
+| Output quality | 54%, scored by an AI coding agent and not checked by a second one |
 
-- When a save failed because a part was empty, it said the explanation was saved instead of saving it again.
-- After three explanations, it looked at another mistake instead of finishing.
-
-This doesn't measure whether its explanations are true. That hasn't been reliably measured yet.
+- It often looks up the biggest mistake, then guesses about the smaller ones.
+- Its answers are long, repeat themselves and use Markdown, which the page shows as raw symbols.
 
 ## Upgrading
 
