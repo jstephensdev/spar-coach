@@ -122,10 +122,10 @@ One run with `google/gemma-4-e2b` on January 2, 2027.
 | Tools selected | 100% |
 | Selection score | 67% |
 | Tools avoided | 100% |
-| Tool order | 93% |
-| Output quality | 54%, scored by an AI coding agent and not checked by a second one |
+| Tool order | 100% |
+| Output quality | 57%, scored by an AI coding agent and not checked by a second one |
 
-- It often looks up the biggest mistake, then guesses about the smaller ones.
+- In longer lists, it sometimes looks up only the biggest mistake and guesses about the others.
 - Its answers are long, repeat themselves and use Markdown, which the page shows as raw symbols.
 
 ## Upgrading
