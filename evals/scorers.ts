@@ -23,8 +23,25 @@ export function scoreCoaching(
     "Passed in the end": Number(hasEnough && !leftOut),
     "Moments kept": moments.length ? moments.length / (moments.length + leftOut) : 0,
     "Key mistakes explained": share(keyMoves, (move) => explained.includes(move)),
+    "Looked before saving": share(explained, (move) => lookedBeforeSaving(move, responses)),
     "Tool calls that worked": scoreCalls(results),
   };
+}
+
+/** Whether it had looked at the mistake and the better move before it saved its explanation. */
+function lookedBeforeSaving(moveNumber: number, responses: readonly Response[]): boolean {
+  const savedAt = responses.findIndex(({ reply }, turn) => {
+    // What a reply's tools gave back is recorded with the response after it.
+    const results = responses[turn + 1]?.toolResults;
+    return reply?.toolCalls.some(
+      (call, index) =>
+        matches(call, { tool: "save_explanation", moveNumber }) && !results?.[index]?.failedBy,
+    );
+  });
+  const earlierCalls = responses.slice(0, savedAt).flatMap(({ reply }) => reply?.toolCalls ?? []);
+  return ["look_at_mistake", "look_at_better_move"].every((tool) =>
+    earlierCalls.some((call) => matches(call, { tool, moveNumber })),
+  );
 }
 
 /** How one turn went. Only its first call is checked, and `toolResults` are for all of them. */

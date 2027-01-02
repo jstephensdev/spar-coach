@@ -38,6 +38,12 @@ const save = (move_number: number, changes: object = {}) =>
     how_to_improve: "What to do next time.",
     ...changes,
   });
+/** Looks at both moves for a mistake, then explains it. */
+const lookThenSave = (move_number: number) => [
+  use("look_at_mistake", { move_number }),
+  use("look_at_better_move", { move_number }),
+  save(move_number),
+];
 const DONE: Reply = { content: "I'm done.", toolCalls: [] };
 const GOOD = [save(3), save(7), DONE];
 /** The second one fails, and is never fixed. */
@@ -77,17 +83,43 @@ afterEach(() => {
 });
 
 test("a good answer gets full scores", async () => {
-  const { scores } = await coach(...GOOD);
+  const { scores } = await coach(...lookThenSave(3), ...lookThenSave(7), DONE);
 
   expect(scores).toEqual({
     "Passed in the end": 1,
     "Moments kept": 1,
     "Key mistakes explained": 1,
+    "Looked before saving": 1,
     "Tool calls that worked": 1,
     "Judged true": 1,
     "Judged specific": 1,
     "Judged useful": 0,
   });
+});
+
+test("an explanation saved before looking at both moves counts against the tool order", async () => {
+  const tooSoon = [
+    use("look_at_mistake", { move_number: 7 }),
+    save(7),
+    use("look_at_better_move", { move_number: 7 }),
+  ];
+
+  const { scores } = await coach(...lookThenSave(3), ...tooSoon, DONE);
+
+  expect(scores).toMatchObject({ "Looked before saving": 0.5 });
+});
+
+test("a save that fails doesn't count against the tool order if it looks before the one that works", async () => {
+  const fixed = [
+    use("look_at_mistake", { move_number: 7 }),
+    save(7, { why_better: "" }),
+    use("look_at_better_move", { move_number: 7 }),
+    save(7),
+  ];
+
+  const { scores } = await coach(...lookThenSave(3), ...fixed, DONE);
+
+  expect(scores).toMatchObject({ "Looked before saving": 1 });
 });
 
 test("a moment that's left out counts against the answer", async () => {
